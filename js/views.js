@@ -630,6 +630,8 @@ function viewLesson(id) {
       toast('Lesson marked incomplete.');
     } else {
       Store.completeLesson(id);
+      onLessonComplete(id);
+      onAchievementLessonComplete(id);
       toast('Lesson complete. ' + Store.streak() + '-day streak and counting.');
     }
     refreshDone();
