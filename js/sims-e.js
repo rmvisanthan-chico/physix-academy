@@ -415,6 +415,7 @@ Sims.register(
             return hit ? { value: hit.y, exact: hit.exact } : null;
           },
           explain(r, ctx) {
+            const G = 9.8;
             const slides = () => {
               const th = (ctx.theta * Math.PI) / 180;
               return S.m * G * Math.sin(th) > ctx.mu * S.m * G * Math.cos(th) && ctx.theta > 0.001;
@@ -807,6 +808,7 @@ Sims.register(
             return hit ? { value: hit.y, exact: hit.exact } : null;
           },
           explain(r, ctx) {
+            const G = 9.8;
             const a = (Math.abs(ctx.m2 - ctx.m1) * G) / (ctx.m1 + ctx.m2);
             if (Math.abs(ctx.m2 - ctx.m1) === 0)
               return 'The masses are equal — the machine is balanced, a is zero, and the v–t trace is a flat line at zero.';
