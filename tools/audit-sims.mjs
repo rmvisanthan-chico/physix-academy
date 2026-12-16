@@ -92,21 +92,37 @@ const MANIFEST = {
   shm: { cls: 'dynamic', why: 'spring-mass oscillator integrates', probe: 't' },
 
   /* ---- frame-driven natives ---- */
-  'workstation-demo': { cls: 'dynamic', why: 'fixed-step dynamics-cart run; graph records x/v over time' },
+  'workstation-demo': {
+    cls: 'dynamic',
+    why: 'fixed-step dynamics-cart run; graph records x/v over time'
+  },
   wave: { cls: 'dynamic', why: 'travelling wave phase is a function of elapsed time' },
   circuit: { cls: 'dynamic', why: 'current phase advances each frame' },
   doppler: { cls: 'dynamic', why: 'source translates, wavefronts expand' },
   induction: { cls: 'dynamic', why: 'magnet translates, flux changes, emf decays' },
   standing: { cls: 'dynamic', why: 'superposition phase advances', staticGraph: true },
-  interference: { cls: 'dynamic', why: 'two-source interference phase advances', staticGraph: true },
+  interference: {
+    cls: 'dynamic',
+    why: 'two-source interference phase advances',
+    staticGraph: true
+  },
   rc: { cls: 'dynamic', why: 'capacitor charges/discharges over t' },
   cooling: { cls: 'dynamic', why: 'Newton cooling curve advances over t' },
   collision2d: { cls: 'dynamic', why: 'two discs integrate with impulse response' },
   /* Workstation plots are static sweeps for several benches: the graph data is
      real published data, but it is parameterised, not time-accumulating. */
-  'ncert9-echo': { cls: 'dynamic', why: 'ping cycle runs on a ~1.4s loop', slow: true, staticGraph: true },
+  'ncert9-echo': {
+    cls: 'dynamic',
+    why: 'ping cycle runs on a ~1.4s loop',
+    slow: true,
+    staticGraph: true
+  },
   'ncert11-rotation': { cls: 'dynamic', why: 'skater angular velocity integrates' },
-  'ncert11-venturi': { cls: 'dynamic', why: 'flow arrows animate on a phase clock', staticGraph: true },
+  'ncert11-venturi': {
+    cls: 'dynamic',
+    why: 'flow arrows animate on a phase clock',
+    staticGraph: true
+  },
   'ktg-gas': { cls: 'dynamic', why: 'particle velocities random-walk each frame' },
   'wasm-fluid': { cls: 'dynamic', why: 'particles drift and collide' },
   'atoms-bohr': { cls: 'dynamic', why: 'electron orbits using wall-clock time', staticGraph: true },
@@ -115,8 +131,17 @@ const MANIFEST = {
          so the observable is draw-call count ---- */
   orbit3d: { cls: 'dynamic', why: '3D orbital integration', webgl: true },
   wave3d: { cls: 'dynamic', why: '3D wave surface t advances', webgl: true },
-  efield3d: { cls: 'dynamic', why: 'field rig rotates on clock delta', webgl: true, staticGraph: true },
-  'cdn-3d-atom': { cls: 'dynamic', why: '3D atom electrons orbit on the wall clock; CDN texture is optional and falls back offline', webgl: true },
+  efield3d: {
+    cls: 'dynamic',
+    why: 'field rig rotates on clock delta',
+    webgl: true,
+    staticGraph: true
+  },
+  'cdn-3d-atom': {
+    cls: 'dynamic',
+    why: '3D atom electrons orbit on the wall clock; CDN texture is optional and falls back offline',
+    webgl: true
+  },
 
   /* ---- interactive, NOT expected to animate on their own ---- */
   efield: {

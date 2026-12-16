@@ -97,14 +97,32 @@ Sims.register(
           S.th = v;
           reset();
         });
-        const sM = api.SU.slider(api.panel, 'Mass m (kg)', 0.5, 12, 0.5, 4, (v) => {
-          S.m = v;
-          reset();
-        }, (v) => v.toFixed(2) + ' kg');
-        const sMu = api.SU.slider(api.panel, 'Friction μ', 0, 0.7, 0.01, 0.12, (v) => {
-          S.mu = v;
-          reset();
-        }, (v) => v.toFixed(2));
+        const sM = api.SU.slider(
+          api.panel,
+          'Mass m (kg)',
+          0.5,
+          12,
+          0.5,
+          4,
+          (v) => {
+            S.m = v;
+            reset();
+          },
+          (v) => v.toFixed(2) + ' kg'
+        );
+        const sMu = api.SU.slider(
+          api.panel,
+          'Friction μ',
+          0,
+          0.7,
+          0.01,
+          0.12,
+          (v) => {
+            S.mu = v;
+            reset();
+          },
+          (v) => v.toFixed(2)
+        );
 
         /* ---- readouts ---- */
         const rA = api.SU.readout(api.readouts, 'a', '—');
@@ -231,11 +249,31 @@ Sims.register(
           api.pxArrow(g, bx, by, -Math.sin(th) * N * kf, -Math.cos(th) * N * kf, '#22d3ee'); // normal
           const fNow = slides ? fmax : fp;
           api.pxArrow(g, bx, by, Math.cos(th) * fNow * kf, -Math.sin(th) * fNow * kf, '#34d399'); // friction (up-slope)
-          api.pxArrow(g, bx, by, -Math.cos(th) * fp * kf, Math.sin(th) * fp * kf, 'rgba(251,191,36,.7)', 2); // parallel comp
+          api.pxArrow(
+            g,
+            bx,
+            by,
+            -Math.cos(th) * fp * kf,
+            Math.sin(th) * fp * kf,
+            'rgba(251,191,36,.7)',
+            2
+          ); // parallel comp
           /* HUD */
           api.pxLabel(g, bx + 8, by + mg * kf + 4, 'mg', '#f87171');
-          api.pxLabel(g, bx - Math.sin(th) * N * kf - 30, by - Math.cos(th) * N * kf, 'N', '#22d3ee');
-          api.pxLabel(g, bx + Math.cos(th) * fNow * kf + 6, by - Math.sin(th) * fNow * kf, 'f', '#34d399');
+          api.pxLabel(
+            g,
+            bx - Math.sin(th) * N * kf - 30,
+            by - Math.cos(th) * N * kf,
+            'N',
+            '#22d3ee'
+          );
+          api.pxLabel(
+            g,
+            bx + Math.cos(th) * fNow * kf + 6,
+            by - Math.sin(th) * fNow * kf,
+            'f',
+            '#34d399'
+          );
           api.pxLabel(g, 20, 22, 'PHYSIX RAMP BENCH', 'rgba(232,237,247,0.7)');
           api.pxLabel(
             g,
@@ -301,17 +339,13 @@ Sims.register(
           g.font = '12px "DM Mono", monospace';
           g.textAlign = 'center';
           g.fillText(
-            slides ? 'a = g (sin θ − μ cos θ) = ' + a.toFixed(2) + ' m/s²' : 'Tan θ ≤ μ: held by friction',
+            slides
+              ? 'a = g (sin θ − μ cos θ) = ' + a.toFixed(2) + ' m/s²'
+              : 'Tan θ ≤ μ: held by friction',
             W / 2,
             H - 30
           );
-          api.pxLabel(
-            g,
-            20,
-            22,
-            'N = mg cosθ · f = μN · F‖ = mg sinθ',
-            'rgba(232,237,247,0.8)'
-          );
+          api.pxLabel(g, 20, 22, 'N = mg cosθ · f = μN · F‖ = mg sinθ', 'rgba(232,237,247,0.8)');
         }
 
         /* ---- per-frame pump ---- */
@@ -420,8 +454,12 @@ Sims.register(
               const th = (ctx.theta * Math.PI) / 180;
               return S.m * G * Math.sin(th) > ctx.mu * S.m * G * Math.cos(th) && ctx.theta > 0.001;
             };
-            if (!slides()) return 'The angle is at or below the friction threshold, so the block is held and the graph stays flat at zero — a static law rather than a motion.';
-            const a = G * (Math.sin((ctx.theta * Math.PI) / 180) - ctx.mu * Math.cos((ctx.theta * Math.PI) / 180));
+            if (!slides())
+              return 'The angle is at or below the friction threshold, so the block is held and the graph stays flat at zero — a static law rather than a motion.';
+            const a =
+              G *
+              (Math.sin((ctx.theta * Math.PI) / 180) -
+                ctx.mu * Math.cos((ctx.theta * Math.PI) / 180));
             return (
               'While it slides the block has a constant acceleration a = g (sin θ − μ cos θ) = ' +
               a.toFixed(2) +
@@ -532,14 +570,32 @@ Sims.register(
         S.v = 0;
 
         /* ---- controls (DOM order: m1, m2 — the legacy contract) ---- */
-        const sM1 = api.SU.slider(api.panel, 'Mass m₁ (kg)', 0.5, 8, 0.5, 2, (v) => {
-          S.m1 = v;
-          reset();
-        }, (v) => v.toFixed(2) + ' kg');
-        const sM2 = api.SU.slider(api.panel, 'Mass m₂ (kg)', 0.5, 8, 0.5, 5, (v) => {
-          S.m2 = v;
-          reset();
-        }, (v) => v.toFixed(2) + ' kg');
+        const sM1 = api.SU.slider(
+          api.panel,
+          'Mass m₁ (kg)',
+          0.5,
+          8,
+          0.5,
+          2,
+          (v) => {
+            S.m1 = v;
+            reset();
+          },
+          (v) => v.toFixed(2) + ' kg'
+        );
+        const sM2 = api.SU.slider(
+          api.panel,
+          'Mass m₂ (kg)',
+          0.5,
+          8,
+          0.5,
+          5,
+          (v) => {
+            S.m2 = v;
+            reset();
+          },
+          (v) => v.toFixed(2) + ' kg'
+        );
 
         /* ---- readouts ---- */
         const rA = api.SU.readout(api.readouts, 'a', '—');
@@ -711,7 +767,13 @@ Sims.register(
           g.font = '10px "DM Mono", monospace';
           g.fillText('m₁g = ' + (m1 * G).toFixed(1) + ' N', cx - 160, 200);
           g.fillText('m₂g = ' + (m2 * G).toFixed(1) + ' N', cx + 40, 200);
-          api.pxLabel(g, 20, 22, '1 rope · constant a · F = ma on each mass', 'rgba(232,237,247,0.8)');
+          api.pxLabel(
+            g,
+            20,
+            22,
+            '1 rope · constant a · F = ma on each mass',
+            'rgba(232,237,247,0.8)'
+          );
         }
 
         /* ---- per-frame pump ---- */
@@ -866,10 +928,34 @@ Sims.register(
         { id: 'science', label: 'Spatial analysis' }
       ],
       presets: [
-        { label: 'Fundamental', apply: (s) => { s.n = 1; s.am = 36; } },
-        { label: 'Second harmonic', apply: (s) => { s.n = 2; s.am = 36; } },
-        { label: 'Third harmonic', apply: (s) => { s.n = 3; s.am = 36; } },
-        { label: 'High, tight', apply: (s) => { s.n = 6; s.am = 20; } }
+        {
+          label: 'Fundamental',
+          apply: (s) => {
+            s.n = 1;
+            s.am = 36;
+          }
+        },
+        {
+          label: 'Second harmonic',
+          apply: (s) => {
+            s.n = 2;
+            s.am = 36;
+          }
+        },
+        {
+          label: 'Third harmonic',
+          apply: (s) => {
+            s.n = 3;
+            s.am = 36;
+          }
+        },
+        {
+          label: 'High, tight',
+          apply: (s) => {
+            s.n = 6;
+            s.am = 20;
+          }
+        }
       ],
       graphs: [
         {
@@ -897,11 +983,20 @@ Sims.register(
           sweep();
           if (S.onParam) S.onParam();
         });
-        const sA = api.SU.slider(api.panel, 'Amplitude', 8, 60, 1, 36, (v) => {
-          S.am = v;
-          sweep();
-          if (S.onParam) S.onParam();
-        }, (v) => v + ' px');
+        const sA = api.SU.slider(
+          api.panel,
+          'Amplitude',
+          8,
+          60,
+          1,
+          36,
+          (v) => {
+            S.am = v;
+            sweep();
+            if (S.onParam) S.onParam();
+          },
+          (v) => v + ' px'
+        );
 
         const rL = api.SU.readout(api.readouts, 'λ = 2L/n', '—');
         const rF = api.SU.readout(api.readouts, 'Frequency', '—');
@@ -975,7 +1070,8 @@ Sims.register(
           g.lineWidth = 3;
           g.beginPath();
           for (let x = 0; x <= L; x += 2) {
-            const y = mid - amp * Math.sin((n * Math.PI * x) / L) * Math.cos(2 * Math.PI * 0.6 * S.t);
+            const y =
+              mid - amp * Math.sin((n * Math.PI * x) / L) * Math.cos(2 * Math.PI * 0.6 * S.t);
             x ? g.lineTo(x0 + x, y) : g.moveTo(x0 + x, y);
           }
           g.stroke();
@@ -1043,18 +1139,24 @@ Sims.register(
           g.lineWidth = 1;
           g.beginPath();
           g.moveTo(x0 + L / (2 * n), mid + 56);
-          g.lineTo(x0 + 3 * L / (2 * n), mid + 56);
+          g.lineTo(x0 + (3 * L) / (2 * n), mid + 56);
           g.moveTo(x0 + L / (2 * n), mid + 52);
           g.lineTo(x0 + L / (2 * n), mid + 60);
-          g.moveTo(x0 + 3 * L / (2 * n), mid + 52);
-          g.lineTo(x0 + 3 * L / (2 * n), mid + 60);
+          g.moveTo(x0 + (3 * L) / (2 * n), mid + 52);
+          g.lineTo(x0 + (3 * L) / (2 * n), mid + 60);
           g.stroke();
           g.fillStyle = '#6b7a99';
           g.font = '10px "DM Mono", monospace';
           g.textAlign = 'center';
           g.fillText('λ = 2L/' + n + ' px', x0 + L / n, mid + 70);
           api.pxLabel(g, 20, 22, 'y = A · sin(nπx/L) · cos(2π·0.6·t)', 'rgba(232,237,247,0.8)');
-          api.pxLabel(g, 20, 40, 'nodes never move · every point at 0.6 Hz', 'rgba(107,122,153,0.9)');
+          api.pxLabel(
+            g,
+            20,
+            40,
+            'nodes never move · every point at 0.6 Hz',
+            'rgba(107,122,153,0.9)'
+          );
         }
 
         /* ---- per-frame pump ---- */
@@ -1117,7 +1219,11 @@ Sims.register(
             };
           },
           question() {
-            return 'Predict first: what is the amplitude at the first antinode, x = ' + xAntinode.toFixed(0) + ' px?';
+            return (
+              'Predict first: what is the amplitude at the first antinode, x = ' +
+              xAntinode.toFixed(0) +
+              ' px?'
+            );
           },
           observe() {
             const hit = api.graphs[0].valueAt('amp', xAntinode);
@@ -1171,10 +1277,34 @@ Sims.register(
         { id: 'science', label: 'Path analysis' }
       ],
       presets: [
-        { label: 'Close sources', apply: (s) => { s.d = 60; s.lam = 48; } },
-        { label: 'Default sweep', apply: (s) => { s.d = 150; s.lam = 48; } },
-        { label: 'Wide shipping', apply: (s) => { s.d = 320; s.lam = 48; } },
-        { label: 'Big water', apply: (s) => { s.d = 150; s.lam = 96; } }
+        {
+          label: 'Close sources',
+          apply: (s) => {
+            s.d = 60;
+            s.lam = 48;
+          }
+        },
+        {
+          label: 'Default sweep',
+          apply: (s) => {
+            s.d = 150;
+            s.lam = 48;
+          }
+        },
+        {
+          label: 'Wide shipping',
+          apply: (s) => {
+            s.d = 320;
+            s.lam = 48;
+          }
+        },
+        {
+          label: 'Big water',
+          apply: (s) => {
+            s.d = 150;
+            s.lam = 96;
+          }
+        }
       ],
       graphs: [
         {
@@ -1214,11 +1344,20 @@ Sims.register(
           sweep();
           if (S.onParam) S.onParam();
         });
-        const sL = api.SU.slider(api.panel, 'Wavelength λ', 18, 120, 1, 48, (v) => {
-          S.lam = v;
-          sweep();
-          if (S.onParam) S.onParam();
-        }, (v) => v + ' px');
+        const sL = api.SU.slider(
+          api.panel,
+          'Wavelength λ',
+          18,
+          120,
+          1,
+          48,
+          (v) => {
+            S.lam = v;
+            sweep();
+            if (S.onParam) S.onParam();
+          },
+          (v) => v + ' px'
+        );
 
         /* ---- readouts ---- */
         const rNote = api.SU.readout(api.readouts, 'Note', '');
@@ -1233,8 +1372,8 @@ Sims.register(
 
         /* the interference field is rebuilt every frame from the current t */
         function tank() {
-          const sx1 = OW / 2 - S.d * oScale / 2;
-          const sx2 = OW / 2 + S.d * oScale / 2;
+          const sx1 = OW / 2 - (S.d * oScale) / 2;
+          const sx2 = OW / 2 + (S.d * oScale) / 2;
           const kk = k();
           const ww = w();
           for (let j = 0; j < OH; j++) {
@@ -1259,7 +1398,7 @@ Sims.register(
         /* the right-edge oscillation and its envelope as a function of d */
         function edgeAmpOf(d) {
           const s2 = d * oScale;
-          return 2 * Math.abs(Math.cos(k() * s2 / 2));
+          return 2 * Math.abs(Math.cos((k() * s2) / 2));
         }
 
         /* the edge amplitude as a function of separation — the graph data.
@@ -1360,10 +1499,22 @@ Sims.register(
           g.fillStyle = '#fbbf24';
           g.font = '11px "DM Mono", monospace';
           g.textAlign = 'center';
-          g.fillText('Δ = ' + (S.d * oScale).toFixed(0) + ' px', (W / 4), H / 2 - 10);
-          g.fillText("Δ = " + S.d + ' px', (W / 4), H / 2 + 30);
-          api.pxLabel(g, 20, 22, 'Δx between a point and the two sources decides bright or dark', 'rgba(232,237,247,0.8)');
-          api.pxLabel(g, 20, 40, 'z = 2·cos(π·Δ/λ) at every point of equal Δ', 'rgba(107,122,153,0.9)');
+          g.fillText('Δ = ' + (S.d * oScale).toFixed(0) + ' px', W / 4, H / 2 - 10);
+          g.fillText('Δ = ' + S.d + ' px', W / 4, H / 2 + 30);
+          api.pxLabel(
+            g,
+            20,
+            22,
+            'Δx between a point and the two sources decides bright or dark',
+            'rgba(232,237,247,0.8)'
+          );
+          api.pxLabel(
+            g,
+            20,
+            40,
+            'z = 2·cos(π·Δ/λ) at every point of equal Δ',
+            'rgba(107,122,153,0.9)'
+          );
         }
 
         /* ---- per-frame pump ---- */
@@ -1400,8 +1551,8 @@ Sims.register(
           OH = 100;
         const oScale = OW / api.W;
         const mid = OH / 2;
-        const sx1 = OW / 2 - S.d * oScale / 2;
-        const sx2 = OW / 2 + S.d * oScale / 2;
+        const sx1 = OW / 2 - (S.d * oScale) / 2;
+        const sx2 = OW / 2 + (S.d * oScale) / 2;
         const kk = (2 * Math.PI) / S.lam;
         const ww = 2 * Math.PI * 0.5;
         const sampleZ = (x, y) => {
@@ -1418,7 +1569,7 @@ Sims.register(
           maxOrder: Math.floor(S.d / S.lam),
           zAtOrigin: +sampleZ(OW / 2, mid).toFixed(6),
           pDiffEdge: +pdEdge.toFixed(4),
-          edgeAmp: +(2 * Math.abs(Math.cos(kk * S.d * oScale / 2))).toFixed(4),
+          edgeAmp: +(2 * Math.abs(Math.cos((kk * S.d * oScale) / 2))).toFixed(4),
           zAtRightEdge: +sampleZ(OW - 1, mid).toFixed(6),
           state: {}
         };
@@ -1435,7 +1586,14 @@ Sims.register(
             return {
               d: S.d,
               lam: S.lam,
-              paramsText: 'd = ' + S.d + ' px · λ = ' + S.lam + ' px · Δ = ' + (S.d * (200 / api.W)).toFixed(0) + ' px'
+              paramsText:
+                'd = ' +
+                S.d +
+                ' px · λ = ' +
+                S.lam +
+                ' px · Δ = ' +
+                (S.d * (200 / api.W)).toFixed(0) +
+                ' px'
             };
           },
           question() {
@@ -1455,7 +1613,7 @@ Sims.register(
             const d = ctx.d;
             const lam = ctx.lam;
             const kk = (2 * Math.PI) / lam;
-            const amp = 2 * Math.abs(Math.cos(kk * d * (200 / api.W) / 2));
+            const amp = 2 * Math.abs(Math.cos((kk * d * (200 / api.W)) / 2));
             return (
               'The right-edge point sees the two wavefronts with a path difference Δ = d·OW/W = ' +
               (d * (200 / api.W)).toFixed(0) +
@@ -1491,7 +1649,7 @@ Sims.register(
     Workstation.mount(frame, {
       id: 'refraction',
       title: 'Refraction (Snell)',
-      desc: 'Snell\'s law — n₁ sinθ₁ = n₂ sinθ₂ — is the rule a lens maker, or a fish watching light bend at the surface, uses every day. At the critical angle the boundary reflects everything: total internal reflection is the trick behind fibre optics and rainbow mirages.',
+      desc: "Snell's law — n₁ sinθ₁ = n₂ sinθ₂ — is the rule a lens maker, or a fish watching light bend at the surface, uses every day. At the critical angle the boundary reflects everything: total internal reflection is the trick behind fibre optics and rainbow mirages.",
       icon: '🔆',
       topic: 'Optics',
       level: 'Grade 11–12',
@@ -1503,10 +1661,38 @@ Sims.register(
         { id: 'science', label: 'Angles' }
       ],
       presets: [
-        { label: 'Air to glass', apply: (s) => { s.n1 = 1; s.n2 = 1.5; s.th = 40; } },
-        { label: 'Water to air', apply: (s) => { s.n1 = 1.33; s.n2 = 1; s.th = 40; } },
-        { label: 'Near critical', apply: (s) => { s.n1 = 1.5; s.n2 = 1; s.th = 40; } },
-        { label: 'Deep TIR', apply: (s) => { s.n1 = 1.5; s.n2 = 1; s.th = 60; } }
+        {
+          label: 'Air to glass',
+          apply: (s) => {
+            s.n1 = 1;
+            s.n2 = 1.5;
+            s.th = 40;
+          }
+        },
+        {
+          label: 'Water to air',
+          apply: (s) => {
+            s.n1 = 1.33;
+            s.n2 = 1;
+            s.th = 40;
+          }
+        },
+        {
+          label: 'Near critical',
+          apply: (s) => {
+            s.n1 = 1.5;
+            s.n2 = 1;
+            s.th = 40;
+          }
+        },
+        {
+          label: 'Deep TIR',
+          apply: (s) => {
+            s.n1 = 1.5;
+            s.n2 = 1;
+            s.th = 60;
+          }
+        }
       ],
       graphs: [
         {
@@ -1530,21 +1716,48 @@ Sims.register(
         S.th = 40;
         S.t = 0;
 
-        const sN1 = api.SU.slider(api.panel, 'n₁ (top)', 1, 2, 0.01, 1, (v) => {
-          S.n1 = v;
-          sweep();
-          if (S.onParam) S.onParam();
-        }, (v) => v.toFixed(2));
-        const sN2 = api.SU.slider(api.panel, 'n₂ (bottom)', 1, 2.4, 0.01, 1.5, (v) => {
-          S.n2 = v;
-          sweep();
-          if (S.onParam) S.onParam();
-        }, (v) => v.toFixed(2));
-        const sTh = api.SU.slider(api.panel, 'θ₁ (°)', 5, 85, 1, 40, (v) => {
-          S.th = v;
-          sweep();
-          if (S.onParam) S.onParam();
-        }, (v) => v + '°');
+        const sN1 = api.SU.slider(
+          api.panel,
+          'n₁ (top)',
+          1,
+          2,
+          0.01,
+          1,
+          (v) => {
+            S.n1 = v;
+            sweep();
+            if (S.onParam) S.onParam();
+          },
+          (v) => v.toFixed(2)
+        );
+        const sN2 = api.SU.slider(
+          api.panel,
+          'n₂ (bottom)',
+          1,
+          2.4,
+          0.01,
+          1.5,
+          (v) => {
+            S.n2 = v;
+            sweep();
+            if (S.onParam) S.onParam();
+          },
+          (v) => v.toFixed(2)
+        );
+        const sTh = api.SU.slider(
+          api.panel,
+          'θ₁ (°)',
+          5,
+          85,
+          1,
+          40,
+          (v) => {
+            S.th = v;
+            sweep();
+            if (S.onParam) S.onParam();
+          },
+          (v) => v + '°'
+        );
 
         /* ---- readouts ---- */
         const rT2 = api.SU.readout(api.readouts, 'θ₂', '—');
@@ -1639,7 +1852,12 @@ Sims.register(
           g.fillStyle = '#9aa8c3';
           g.font = '11px "DM Mono", monospace';
           g.fillText('θ₁=' + S.th + '°', ix + 14, mid - 8);
-          if (!tir) g.fillText('θ₂=' + ((physics().th2 * 180) / Math.PI).toFixed(0) + '°', ix + 14, mid + 22);
+          if (!tir)
+            g.fillText(
+              'θ₂=' + ((physics().th2 * 180) / Math.PI).toFixed(0) + '°',
+              ix + 14,
+              mid + 22
+            );
           api.pxLabel(g, 20, 22, 'PHYSIX SNIFF RIG', 'rgba(232,237,247,0.7)');
           api.pxLabel(
             g,
@@ -1672,7 +1890,13 @@ Sims.register(
           g.font = '12px "DM Mono", monospace';
           g.textAlign = 'center';
           g.fillText(
-            'n₁·sin θ₁ = n₂·sin θ₂  ·  θ₂ = asin(' + n1 + '·sin' + th1Deg.toFixed(0) + '°/' + n2 + ')',
+            'n₁·sin θ₁ = n₂·sin θ₂  ·  θ₂ = asin(' +
+              n1 +
+              '·sin' +
+              th1Deg.toFixed(0) +
+              '°/' +
+              n2 +
+              ')',
             W * 0.4,
             H * 0.4
           );
@@ -1682,9 +1906,19 @@ Sims.register(
             H * 0.4 + 26
           );
           g.fillText('θc = ' + (crit != null ? crit.toFixed(1) + '°' : '—'), W * 0.4, H * 0.4 + 52);
-          g.fillText(tir ? 'TIR: no refracted angle' : 'refracted at theta₂', W * 0.4, H * 0.4 + 78);
+          g.fillText(
+            tir ? 'TIR: no refracted angle' : 'refracted at theta₂',
+            W * 0.4,
+            H * 0.4 + 78
+          );
           g.textAlign = 'left';
-          api.pxLabel(g, 20, 22, 'n₁ sinθ₁ = n₂ sinθ₂ · critical angle defines TIR', 'rgba(232,237,247,0.8)');
+          api.pxLabel(
+            g,
+            20,
+            22,
+            'n₁ sinθ₁ = n₂ sinθ₂ · critical angle defines TIR',
+            'rgba(232,237,247,0.8)'
+          );
           api.pxLabel(g, 20, 40, 'sin θ₂ = n₁/n₂ · sin θ₁ · past θc: TIR', 'rgba(107,122,153,0.9)');
         }
 
@@ -1747,7 +1981,9 @@ Sims.register(
             };
           },
           question() {
-            return 'Predict first: what is θ₂ at θ₁ = 30° for n₁ = ' + S.n1 + ', n₂ = ' + S.n2 + '?';
+            return (
+              'Predict first: what is θ₂ at θ₁ = 30° for n₁ = ' + S.n1 + ', n₂ = ' + S.n2 + '?'
+            );
           },
           observe() {
             const hit = api.graphs[0].valueAt('th2', 30);
@@ -1756,7 +1992,7 @@ Sims.register(
           explain(r, ctx) {
             const sin2 = (ctx.n1 / ctx.n2) * 0.5;
             return (
-              'Snell\'s law n₁·sin θ₁ = n₂·sin θ₂ gives sin θ₂ = ' +
+              "Snell's law n₁·sin θ₁ = n₂·sin θ₂ gives sin θ₂ = " +
               ctx.n1 +
               '/' +
               ctx.n2 +
@@ -1793,7 +2029,7 @@ Sims.register(
     Workstation.mount(frame, {
       id: 'buoyancy',
       title: 'Buoyancy',
-      desc: 'A block dropped into water drops until it displaces its own weight. Liquid-levels grow as the block enters the water, so the drop is a real two-force problem — gravity and a buoyant force that grows with depth, damped by drag that settles the block at Archimedes\' balance.',
+      desc: "A block dropped into water drops until it displaces its own weight. Liquid-levels grow as the block enters the water, so the drop is a real two-force problem — gravity and a buoyant force that grows with depth, damped by drag that settles the block at Archimedes' balance.",
       icon: '🛟',
       topic: 'Mechanics',
       level: 'Grade 10–11',
@@ -1805,10 +2041,38 @@ Sims.register(
         { id: 'science', label: 'Force balance' }
       ],
       presets: [
-        { label: 'Float steady', apply: (s) => { s.rho = 600; s.rf = 1000; s.side = 0.4; } },
-        { label: 'Sinker', apply: (s) => { s.rho = 1500; s.rf = 1000; s.side = 0.4; } },
-        { label: 'Neutral density', apply: (s) => { s.rho = 1000; s.rf = 1000; s.side = 0.4; } },
-        { label: 'Float light', apply: (s) => { s.rho = 800; s.rf = 1200; s.side = 0.3; } }
+        {
+          label: 'Float steady',
+          apply: (s) => {
+            s.rho = 600;
+            s.rf = 1000;
+            s.side = 0.4;
+          }
+        },
+        {
+          label: 'Sinker',
+          apply: (s) => {
+            s.rho = 1500;
+            s.rf = 1000;
+            s.side = 0.4;
+          }
+        },
+        {
+          label: 'Neutral density',
+          apply: (s) => {
+            s.rho = 1000;
+            s.rf = 1000;
+            s.side = 0.4;
+          }
+        },
+        {
+          label: 'Float light',
+          apply: (s) => {
+            s.rho = 800;
+            s.rf = 1200;
+            s.side = 0.3;
+          }
+        }
       ],
       graphs: [
         {
@@ -1839,18 +2103,45 @@ Sims.register(
         S.W = 0;
         S.B = 0;
 
-        const sRho = api.SU.slider(api.panel, 'Block density ρ (kg/m³)', 200, 2000, 10, 600, (v) => {
-          S.rho = v;
-          reset();
-        }, (v) => v + ' kg/m³');
-        const sRf = api.SU.slider(api.panel, 'Fluid density ρ_f', 500, 1500, 10, 1000, (v) => {
-          S.rf = v;
-          reset();
-        }, (v) => v + ' kg/m³');
-        const sSide = api.SU.slider(api.panel, 'Block side (m)', 0.2, 0.6, 0.02, 0.4, (v) => {
-          S.side = v;
-          reset();
-        }, (v) => v.toFixed(2) + ' m');
+        const sRho = api.SU.slider(
+          api.panel,
+          'Block density ρ (kg/m³)',
+          200,
+          2000,
+          10,
+          600,
+          (v) => {
+            S.rho = v;
+            reset();
+          },
+          (v) => v + ' kg/m³'
+        );
+        const sRf = api.SU.slider(
+          api.panel,
+          'Fluid density ρ_f',
+          500,
+          1500,
+          10,
+          1000,
+          (v) => {
+            S.rf = v;
+            reset();
+          },
+          (v) => v + ' kg/m³'
+        );
+        const sSide = api.SU.slider(
+          api.panel,
+          'Block side (m)',
+          0.2,
+          0.6,
+          0.02,
+          0.4,
+          (v) => {
+            S.side = v;
+            reset();
+          },
+          (v) => v.toFixed(2) + ' m'
+        );
 
         /* ---- readouts ---- */
         const rW = api.SU.readout(api.readouts, 'Weight', '—');
@@ -2006,8 +2297,18 @@ Sims.register(
           g.fillText('Weight W = ' + Wv.toFixed(1) + ' N  (constant)', 30, 60);
           g.fillText('Buoyant B = ' + Bv.toFixed(1) + ' N  at current submersion', 30, 85);
           g.fillText('Drag coefficient c = ' + cDrag.toFixed(1) + ' N·s/m  (ζ ≈ 0.55)', 30, 110);
-          g.fillText(floats ? 'Float at ρ/ρf = ' + (rb / S.rf).toFixed(3) : 'Sink — network down', 30, 140);
-          api.pxLabel(g, 20, 22, 'sub = depth/side · B = ρf·g·A·depth · F = ma settled', 'rgba(232,237,247,0.8)');
+          g.fillText(
+            floats ? 'Float at ρ/ρf = ' + (rb / S.rf).toFixed(3) : 'Sink — network down',
+            30,
+            140
+          );
+          api.pxLabel(
+            g,
+            20,
+            22,
+            'sub = depth/side · B = ρf·g·A·depth · F = ma settled',
+            'rgba(232,237,247,0.8)'
+          );
         }
 
         /* ---- per-frame pump ---- */
@@ -2097,7 +2398,11 @@ Sims.register(
           },
           targetTime: () => TARGET,
           question() {
-            return 'Predict first: what fraction of the block is submerged at t = ' + TARGET.toFixed(1) + ' s?';
+            return (
+              'Predict first: what fraction of the block is submerged at t = ' +
+              TARGET.toFixed(1) +
+              ' s?'
+            );
           },
           observe() {
             const hit = api.graphs[0].valueAt('sub', TARGET);
@@ -2154,14 +2459,42 @@ Sims.register(
         { id: 'science', label: 'Charge curve' }
       ],
       presets: [
-        { label: 'Default charge', apply: (s) => { s.v = 9; s.r = 4; s.c = 2; } },
-        { label: 'Fast small', apply: (s) => { s.v = 6; s.r = 1; s.c = 2; } },
-        { label: 'Slow charge', apply: (s) => { s.v = 12; s.r = 2; s.c = 5; } },
-        { label: 'Big cap', apply: (s) => { s.v = 9; s.r = 4; s.c = 4; } }
+        {
+          label: 'Default charge',
+          apply: (s) => {
+            s.v = 9;
+            s.r = 4;
+            s.c = 2;
+          }
+        },
+        {
+          label: 'Fast small',
+          apply: (s) => {
+            s.v = 6;
+            s.r = 1;
+            s.c = 2;
+          }
+        },
+        {
+          label: 'Slow charge',
+          apply: (s) => {
+            s.v = 12;
+            s.r = 2;
+            s.c = 5;
+          }
+        },
+        {
+          label: 'Big cap',
+          apply: (s) => {
+            s.v = 9;
+            s.r = 4;
+            s.c = 4;
+          }
+        }
       ],
       graphs: [
         {
-          title: "Capacitor voltage Vc(t) — exponential curve, τ = RC",
+          title: 'Capacitor voltage Vc(t) — exponential curve, τ = RC',
           xLabel: 'Time',
           xUnit: 's',
           xKey: 't',
@@ -2186,27 +2519,64 @@ Sims.register(
         S.ph = 0;
         S.VcS = 0;
 
-        const sV = api.SU.slider(api.panel, 'Battery V', 1, 12, 0.5, 9, (v) => {
-          S.v = v;
-          if (S.onParam) S.onParam();
-        }, (v) => v.toFixed(2) + ' V');
-        const sR = api.SU.slider(api.panel, 'R (kΩ)', 0.5, 20, 0.5, 4, (v) => {
-          S.r = v;
-          if (S.onParam) S.onParam();
-        }, (v) => v.toFixed(2) + ' kΩ');
-        const sC = api.SU.slider(api.panel, 'C (mF)', 0.1, 10, 0.1, 2, (v) => {
-          S.c = v;
-          if (S.onParam) S.onParam();
-        }, (v) => v.toFixed(2) + ' mF');
+        const sV = api.SU.slider(
+          api.panel,
+          'Battery V',
+          1,
+          12,
+          0.5,
+          9,
+          (v) => {
+            S.v = v;
+            if (S.onParam) S.onParam();
+          },
+          (v) => v.toFixed(2) + ' V'
+        );
+        const sR = api.SU.slider(
+          api.panel,
+          'R (kΩ)',
+          0.5,
+          20,
+          0.5,
+          4,
+          (v) => {
+            S.r = v;
+            if (S.onParam) S.onParam();
+          },
+          (v) => v.toFixed(2) + ' kΩ'
+        );
+        const sC = api.SU.slider(
+          api.panel,
+          'C (mF)',
+          0.1,
+          10,
+          0.1,
+          2,
+          (v) => {
+            S.c = v;
+            if (S.onParam) S.onParam();
+          },
+          (v) => v.toFixed(2) + ' mF'
+        );
 
-        const btnCharge = api.SU.btn(api.panel, '⚡ Charge', () => {
-          S.mode = 1;
-          restart();
-        }, true);
-        const btnDischarge = api.SU.btn(api.panel, '⬇ Discharge', () => {
-          S.mode = 0;
-          restart();
-        }, true);
+        const btnCharge = api.SU.btn(
+          api.panel,
+          '⚡ Charge',
+          () => {
+            S.mode = 1;
+            restart();
+          },
+          true
+        );
+        const btnDischarge = api.SU.btn(
+          api.panel,
+          '⬇ Discharge',
+          () => {
+            S.mode = 0;
+            restart();
+          },
+          true
+        );
 
         /* ---- readouts ---- */
         const rTau = api.SU.readout(api.readouts, 'τ = RC', '—');
@@ -2356,11 +2726,17 @@ Sims.register(
           g.fillStyle = 'rgba(232,237,247,0.1)';
           g.font = '12px "DM Mono", monospace';
           g.textAlign = 'left';
-          g.fillText('Vc(t) = V(1 − e^(−t/τ))' , 30, 60);
-          g.fillText('I(t) = V/(R·1000) · e^(−t/τ)' , 30, 85);
+          g.fillText('Vc(t) = V(1 − e^(−t/τ))', 30, 60);
+          g.fillText('I(t) = V/(R·1000) · e^(−t/τ)', 30, 85);
           g.fillText('τ = RC = ' + (tau * 1000).toFixed(0) + ' ms · V = ' + S.v + ' V', 30, 110);
           g.fillText('τ = RC · R·V gives the current shape', 30, 135);
-          api.pxLabel(g, 20, 22, 'Vc(t) = V·(1 − e^(−t/RC))  ·  I = V/(R·1000)·e^(−t/RC)', 'rgba(232,237,247,0.8)');
+          api.pxLabel(
+            g,
+            20,
+            22,
+            'Vc(t) = V·(1 − e^(−t/RC))  ·  I = V/(R·1000)·e^(−t/RC)',
+            'rgba(232,237,247,0.8)'
+          );
         }
 
         /* ---- per-frame pump ---- */
@@ -2463,7 +2839,9 @@ Sims.register(
           },
           explain(r, ctx) {
             const tau = ctx.r * 1000 * ctx.c * 1e-3;
-            const Vc = ctx.mode ? ctx.v * (1 - Math.exp(-TARGET / tau)) : ctx.v * Math.exp(-TARGET / tau);
+            const Vc = ctx.mode
+              ? ctx.v * (1 - Math.exp(-TARGET / tau))
+              : ctx.v * Math.exp(-TARGET / tau);
             return (
               'The charge curve Vc = V(1 − e^(−t/τ)) with τ = RC = ' +
               tau +
@@ -2504,7 +2882,9 @@ Sims.register(
     Workstation.mount(frame, {
       id: 'cooling',
       title: 'Cooling Curve',
-      desc: 'Every molten coil, every cooling cup, every kiln follows the same law: near to order the rate of cooling is the excess over the ambient room, and the substance loses heat at a rate proportional to its own temperature.' + ' The curve T(t) = T_a + (T₀ − T_a)·e^(−kt) is the closed-form, exact at every instant in the sim.',
+      desc:
+        'Every molten coil, every cooling cup, every kiln follows the same law: near to order the rate of cooling is the excess over the ambient room, and the substance loses heat at a rate proportional to its own temperature.' +
+        ' The curve T(t) = T_a + (T₀ − T_a)·e^(−kt) is the closed-form, exact at every instant in the sim.',
       icon: '🌡️',
       topic: 'Thermodynamics',
       level: 'Grade 11–12',
@@ -2516,10 +2896,38 @@ Sims.register(
         { id: 'science', label: 'Decay analysis' }
       ],
       presets: [
-        { label: 'Hot air', apply: (s) => { s.ta = 20; s.t0 = 90; s.k = 0.12; } },
-        { label: 'Cool room', apply: (s) => { s.ta = 0; s.t0 = 100; s.k = 0.2; } },
-        { label: 'Fast decay', apply: (s) => { s.ta = 20; s.t0 = 60; s.k = 0.3; } },
-        { label: 'Slow cool', apply: (s) => { s.ta = 35; s.t0 = 90; s.k = 0.05; } }
+        {
+          label: 'Hot air',
+          apply: (s) => {
+            s.ta = 20;
+            s.t0 = 90;
+            s.k = 0.12;
+          }
+        },
+        {
+          label: 'Cool room',
+          apply: (s) => {
+            s.ta = 0;
+            s.t0 = 100;
+            s.k = 0.2;
+          }
+        },
+        {
+          label: 'Fast decay',
+          apply: (s) => {
+            s.ta = 20;
+            s.t0 = 60;
+            s.k = 0.3;
+          }
+        },
+        {
+          label: 'Slow cool',
+          apply: (s) => {
+            s.ta = 35;
+            s.t0 = 90;
+            s.k = 0.05;
+          }
+        }
       ],
       graphs: [
         {
@@ -2551,9 +2959,18 @@ Sims.register(
         const sT0 = api.SU.slider(api.panel, 'Start T₀', 50, 100, 1, 90, (v) => {
           S.t0 = v;
         });
-        const sK = api.SU.slider(api.panel, 'Rate k', 0.02, 0.4, 0.01, 0.12, (v) => {
-          S.k = v;
-        }, (v) => v.toFixed(2));
+        const sK = api.SU.slider(
+          api.panel,
+          'Rate k',
+          0.02,
+          0.4,
+          0.01,
+          0.12,
+          (v) => {
+            S.k = v;
+          },
+          (v) => v.toFixed(2)
+        );
 
         /* ---- readouts ---- */
         const rT = api.SU.readout(api.readouts, 'T now', '—');
@@ -2647,7 +3064,17 @@ Sims.register(
           g.textAlign = 'center';
           g.fillText('ambient T_a = ' + ta + '°C', W / 2, H * 0.3);
           g.fillText('T(t) = T_a + (T₀ − T_a)·e^(−kt)', W / 2, H * 0.3 + 26);
-          g.fillText('k = ' + S.k + ' 1/s · T₀ = ' + S.t0 + '°C · t₁/₂ = ' + (Math.log(2) / S.k).toFixed(1) + 's', W / 2, H * 0.3 + 52);
+          g.fillText(
+            'k = ' +
+              S.k +
+              ' 1/s · T₀ = ' +
+              S.t0 +
+              '°C · t₁/₂ = ' +
+              (Math.log(2) / S.k).toFixed(1) +
+              's',
+            W / 2,
+            H * 0.3 + 52
+          );
           /* fresh ink baseline */
           g.strokeStyle = 'rgba(52,211,153,.4)';
           g.setLineDash([4, 4]);
@@ -2656,7 +3083,13 @@ Sims.register(
           g.lineTo(W - 30, H - 24 - (ta / 100) * (H - 50));
           g.stroke();
           g.setLineDash([]);
-          api.pxLabel(g, 20, 22, 'dT/dt = −k(T − T_a) · the rate follows the excess', 'rgba(232,237,247,0.8)');
+          api.pxLabel(
+            g,
+            20,
+            22,
+            'dT/dt = −k(T − T_a) · the rate follows the excess',
+            'rgba(232,237,247,0.8)'
+          );
         }
 
         /* ---- per-frame pump ---- */
@@ -2753,7 +3186,7 @@ Sims.register(
           },
           explain(r, ctx) {
             return (
-              'Newton\'s law, dT/dt = −k·(T − T_a), is the shorthand for the exact curve T(t) = T_a + (T₀ − T_a)·e^(−kt). With T₀ = ' +
+              "Newton's law, dT/dt = −k·(T − T_a), is the shorthand for the exact curve T(t) = T_a + (T₀ − T_a)·e^(−kt). With T₀ = " +
               ctx.t0 +
               '°C, T_a = ' +
               ctx.ta +
@@ -2810,10 +3243,50 @@ Sims.register(
         { id: 'science', label: 'Verification' }
       ],
       presets: [
-        { label: 'Equal finesse', apply: (s) => { s.m1 = 3; s.m2 = 3; s.s1 = 5; s.s2 = 3; s.a1 = 20; s.e = 1; } },
-        { label: 'Heavy light', apply: (s) => { s.m1 = 2; s.m2 = 8; s.s1 = 5; s.s2 = 3; s.a1 = 20; s.e = 1; } },
-        { label: 'Small stopper', apply: (s) => { s.m1 = 8; s.m2 = 0.5; s.s1 = 5; s.s2 = 0; s.a1 = 20; s.e = 1; } },
-        { label: 'Inelastic hash', apply: (s) => { s.m1 = 3; s.m2 = 3; s.s1 = 5; s.s2 = 2; s.a1 = 20; s.e = 0.5; } }
+        {
+          label: 'Equal finesse',
+          apply: (s) => {
+            s.m1 = 3;
+            s.m2 = 3;
+            s.s1 = 5;
+            s.s2 = 3;
+            s.a1 = 20;
+            s.e = 1;
+          }
+        },
+        {
+          label: 'Heavy light',
+          apply: (s) => {
+            s.m1 = 2;
+            s.m2 = 8;
+            s.s1 = 5;
+            s.s2 = 3;
+            s.a1 = 20;
+            s.e = 1;
+          }
+        },
+        {
+          label: 'Small stopper',
+          apply: (s) => {
+            s.m1 = 8;
+            s.m2 = 0.5;
+            s.s1 = 5;
+            s.s2 = 0;
+            s.a1 = 20;
+            s.e = 1;
+          }
+        },
+        {
+          label: 'Inelastic hash',
+          apply: (s) => {
+            s.m1 = 3;
+            s.m2 = 3;
+            s.s1 = 5;
+            s.s2 = 2;
+            s.a1 = 20;
+            s.e = 0.5;
+          }
+        }
       ],
       graphs: [
         {
@@ -2867,14 +3340,32 @@ Sims.register(
           S.s2 = v;
           relaunch();
         });
-        const sA1 = api.SU.slider(api.panel, 'Angle 1 (°)', -80, 80, 1, 20, (v) => {
-          S.a1 = v;
-          relaunch();
-        }, (v) => v + '°');
-        const sE = api.SU.slider(api.panel, 'Restitution e', 0.2, 1, 0.05, 1, (v) => {
-          S.e = v;
-          relaunch();
-        }, (v) => v.toFixed(2));
+        const sA1 = api.SU.slider(
+          api.panel,
+          'Angle 1 (°)',
+          -80,
+          80,
+          1,
+          20,
+          (v) => {
+            S.a1 = v;
+            relaunch();
+          },
+          (v) => v + '°'
+        );
+        const sE = api.SU.slider(
+          api.panel,
+          'Restitution e',
+          0.2,
+          1,
+          0.05,
+          1,
+          (v) => {
+            S.e = v;
+            relaunch();
+          },
+          (v) => v.toFixed(2)
+        );
 
         const btnRelaunch = api.SU.btn(api.panel, '⟲ Relaunch', () => relaunch(), true);
 
@@ -3061,7 +3552,14 @@ Sims.register(
           g.fillText('initial KE = ' + S.ke0S.toFixed(1) + ' J', 30, 85);
           g.fillText('current |p| = ' + S.pS.toFixed(1) + ' kg·m/s', 30, 110);
           g.fillText('current KE = ' + S.keS.toFixed(1) + ' J', 30, 135);
-          g.fillText('total |ΔKE| = ' + Math.abs(S.keS - S.ke0S).toFixed(3) + ' J · ' + (same ? 'elastic' : 'inelastic'), 30, 160);
+          g.fillText(
+            'total |ΔKE| = ' +
+              Math.abs(S.keS - S.ke0S).toFixed(3) +
+              ' J · ' +
+              (same ? 'elastic' : 'inelastic'),
+            30,
+            160
+          );
           g.fillText('|p|-momentum is conserved in every mode.', 30, 185);
           api.pxLabel(g, 20, 22, 'Σp = const · ΣKE conserved when e = 1', 'rgba(232,237,247,0.8)');
         }
@@ -3167,16 +3665,16 @@ Sims.register(
           },
           targetTime: () => TARGET,
           question() {
-            return 'Predict first: what is the total momentum |p| at t = ' + TARGET.toFixed(1) + ' s?';
+            return (
+              'Predict first: what is the total momentum |p| at t = ' + TARGET.toFixed(1) + ' s?'
+            );
           },
           observe() {
             const hit = api.graphs[0].valueAt('p', TARGET);
             return hit ? { value: hit.y, exact: hit.exact } : null;
           },
           explain(r, ctx) {
-            return (
-              'The impulse j = -(1+e)·v_rel·n̂/(1/m₁+1/m₂) swaps momentum between the bodies without changing the total. |p| is conserved regardless of e: in elastic mode (e = 1) the kinetic energy is conserved too, and in inelastic mode the missing KE is the heat, sound and deformation the readout can\'t see. The graph on the panel should be a flat line at the recorded initial value, which is why the panel records |p| and KE at the instant of the run start.'
-            );
+            return "The impulse j = -(1+e)·v_rel·n̂/(1/m₁+1/m₂) swaps momentum between the bodies without changing the total. |p| is conserved regardless of e: in elastic mode (e = 1) the kinetic energy is conserved too, and in inelastic mode the missing KE is the heat, sound and deformation the readout can't see. The graph on the panel should be a flat line at the recorded initial value, which is why the panel records |p| and KE at the instant of the run start.";
           },
           onLock() {
             api.transport.reset();

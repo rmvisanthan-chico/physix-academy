@@ -37,7 +37,8 @@ const browser = await chromium.launch({
 });
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
 
-const IGNORE = /favicon|_vercel|netlify|googletagmanager|gtag|adsbygoogle|ERR_INTERNET_DISCONNECTED|Failed to load resource|Transition was skipped|New ViewTransition started/i;
+const IGNORE =
+  /favicon|_vercel|netlify|googletagmanager|gtag|adsbygoogle|ERR_INTERNET_DISCONNECTED|Failed to load resource|Transition was skipped|New ViewTransition started/i;
 
 let fails = 0;
 const report = [];
@@ -54,7 +55,7 @@ function attachErrors(tag) {
   };
   const onCon = (m) => {
     if (m.type() === 'error' && !IGNORE.test(m.text()))
-      errs.push((tag + ' console: ' + m.text().slice(0, 200)));
+      errs.push(tag + ' console: ' + m.text().slice(0, 200));
   };
   page.on('pageerror', onErr);
   page.on('console', onCon);
@@ -78,9 +79,17 @@ try {
   ok('catalogue shows 80 simulations (40 in-app + 40 3D set)', cards === 80, 'cards=' + cards);
   const inApp = await page.locator('.sim-cat-card a[href^="#/sims/"]').count();
   const threeD = await page.locator('.sim-cat-card a[href^="/html5-sims/"]').count();
-  ok('catalogue splits 40 in-app + 40 standalone', inApp === 40 && threeD === 40, 'inApp=' + inApp + ' 3D=' + threeD);
+  ok(
+    'catalogue splits 40 in-app + 40 standalone',
+    inApp === 40 && threeD === 40,
+    'inApp=' + inApp + ' 3D=' + threeD
+  );
   const countText = await page.textContent('#sim-count');
-  ok('count label says "80 simulations"', /80 simulations/.test(countText || ''), (countText || '').trim());
+  ok(
+    'count label says "80 simulations"',
+    /80 simulations/.test(countText || ''),
+    (countText || '').trim()
+  );
 
   /* the de-registered ids must not be routable-as-catalogue or present at all */
   const hasPhet = await page.locator('.sim-cat-card', { hasText: 'PhET' }).count();
@@ -93,7 +102,9 @@ try {
 finishErrors();
 
 /* ============ 2. workstation demo ============ */
-await page.evaluate(() => { location.hash = '#/sims/workstation-demo'; });
+await page.evaluate(() => {
+  location.hash = '#/sims/workstation-demo';
+});
 finishErrors = attachErrors('workstation');
 try {
   await page.waitForSelector('.ws-root', { timeout: 15000 });
@@ -102,16 +113,29 @@ try {
   ok('side panel present', (await page.locator('.ws-side').count()) === 1);
   ok('foot strip present', (await page.locator('.ws-foot').count()) === 1);
   ok('stage canvas present', (await page.locator('.ws-stage-wrap canvas').count()) === 1);
-  ok('two graph canvases', (await page.locator('.ws-graphs .pgraph canvas').count()) === 2,
-    'found=' + (await page.locator('.ws-graphs .pgraph canvas').count()));
+  ok(
+    'two graph canvases',
+    (await page.locator('.ws-graphs .pgraph canvas').count()) === 2,
+    'found=' + (await page.locator('.ws-graphs .pgraph canvas').count())
+  );
   ok('prediction (POR) slot present', (await page.locator('.ws-por .predict').count()) === 1);
-  ok('transport present', (await page.locator('.ws-transport .ws-tbtn').count()) === 3,
-    'buttons=' + (await page.locator('.ws-transport .ws-tbtn').count()));
+  ok(
+    'transport present',
+    (await page.locator('.ws-transport .ws-tbtn').count()) === 3,
+    'buttons=' + (await page.locator('.ws-transport .ws-tbtn').count())
+  );
   ok('speed selector present', (await page.locator('.ws-transport .ws-speed').count()) === 1);
-  ok('layer switcher present', (await page.locator('.ws-layers .ws-layerbtn').count()) === 2,
-    'buttons=' + (await page.locator('.ws-layers .ws-layerbtn').count()));
-  ok('application chip shows real-world app',
-    (await page.locator('.ws-chip-app').textContent() || '').includes('EV acceleration test track'));
+  ok(
+    'layer switcher present',
+    (await page.locator('.ws-layers .ws-layerbtn').count()) === 2,
+    'buttons=' + (await page.locator('.ws-layers .ws-layerbtn').count())
+  );
+  ok(
+    'application chip shows real-world app',
+    ((await page.locator('.ws-chip-app').textContent()) || '').includes(
+      'EV acceleration test track'
+    )
+  );
   ok('3 presets', (await page.locator('.ws-preset').count()) === 3);
 
   /* ---------- interactions ---------- */
@@ -121,7 +145,8 @@ try {
      verification browser's rAF is throttled when its window is occluded and
      SU.loop clamps dt to 33ms, so sim time can advance well slower than
      wall time. */
-  const readV = async () => (await page.locator('.ws-readouts .readout b').nth(1).textContent()).trim();
+  const readV = async () =>
+    (await page.locator('.ws-readouts .readout b').nth(1).textContent()).trim();
   const vBefore = await readV();
   let vAfter = vBefore,
     waited = 0;
@@ -130,7 +155,11 @@ try {
     waited += 500;
     vAfter = await readV();
   }
-  ok('measurements update while running', vBefore !== vAfter, vBefore + ' → ' + vAfter + ' after ' + waited + 'ms');
+  ok(
+    'measurements update while running',
+    vBefore !== vAfter,
+    vBefore + ' → ' + vAfter + ' after ' + waited + 'ms'
+  );
 
   /* graph actually recording samples */
   const samples = await page.evaluate(() => {
@@ -182,7 +211,10 @@ try {
   /* preset */
   await page.locator('.ws-preset', { hasText: 'Rough surface' }).click();
   await page.waitForTimeout(200);
-  ok('preset click lands', (await page.locator('.ws-preset-on', { hasText: 'Rough surface' }).count()) === 1);
+  ok(
+    'preset click lands',
+    (await page.locator('.ws-preset-on', { hasText: 'Rough surface' }).count()) === 1
+  );
 } catch (e) {
   ok('workstation demo rendered', false, String(e).slice(0, 160));
 }

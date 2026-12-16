@@ -134,7 +134,9 @@
   color: var(--txt);
   font-size: 0.9rem;
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
 }
 .ws-tbtn:hover {
   border-color: var(--acc2);
@@ -224,7 +226,10 @@
   font-size: 0.75rem;
   padding: 4px 11px;
   cursor: pointer;
-  transition: border-color 0.15s, color 0.15s, background 0.15s;
+  transition:
+    border-color 0.15s,
+    color 0.15s,
+    background 0.15s;
 }
 .ws-preset:hover {
   border-color: var(--acc2);

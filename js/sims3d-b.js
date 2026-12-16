@@ -352,9 +352,27 @@ Sims.register(
           g.stroke();
           g.setLineDash([]);
 
-          api.pxLabel(g, 20, 22, 'FIELD ALONG THE CHARGE AXIS (signed E_x)', 'rgba(232,237,247,0.8)');
-          api.pxLabel(g, 20, 40, 'E(x) = 3·q₁/(x+3)²·sgn(x+3) + 3·q₂/(x−3)²·sgn(x−3)', 'rgba(34,211,238,0.95)');
-          api.pxLabel(g, 20, H - 30, '|E| at the centre = |q₁ − q₂|/3 = ' + Math.abs(Em).toFixed(2) + ' (units)', 'rgba(251,191,36,0.95)');
+          api.pxLabel(
+            g,
+            20,
+            22,
+            'FIELD ALONG THE CHARGE AXIS (signed E_x)',
+            'rgba(232,237,247,0.8)'
+          );
+          api.pxLabel(
+            g,
+            20,
+            40,
+            'E(x) = 3·q₁/(x+3)²·sgn(x+3) + 3·q₂/(x−3)²·sgn(x−3)',
+            'rgba(34,211,238,0.95)'
+          );
+          api.pxLabel(
+            g,
+            20,
+            H - 30,
+            '|E| at the centre = |q₁ − q₂|/3 = ' + Math.abs(Em).toFixed(2) + ' (units)',
+            'rgba(251,191,36,0.95)'
+          );
         }
 
         /* ---- pump ---- */

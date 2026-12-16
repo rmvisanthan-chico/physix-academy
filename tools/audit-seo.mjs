@@ -190,7 +190,7 @@ const sitemapPathSet = new Set(
     } catch {
       return loc;
     }
-  }),
+  })
 );
 const requiredSitemapPaths = [
   '/index.html',
@@ -208,7 +208,7 @@ const requiredSitemapPaths = [
   '/physics-learning-research.html',
   '/case-study-offline-ai-tutor.html',
   '/privacy.html',
-  '/terms.html',
+  '/terms.html'
 ];
 for (const required of requiredSitemapPaths)
   if (!sitemapPathSet.has(required))

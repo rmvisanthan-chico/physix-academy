@@ -237,7 +237,12 @@ Sims.register(
         sys.add(
           new THREE.Points(
             starGeo,
-            new THREE.PointsMaterial({ color: 0x9aa8c3, size: 0.06, transparent: true, opacity: 0.7 })
+            new THREE.PointsMaterial({
+              color: 0x9aa8c3,
+              size: 0.06,
+              transparent: true,
+              opacity: 0.7
+            })
           )
         );
 
@@ -361,13 +366,25 @@ Sims.register(
           g.moveTo(cx + peri * sc, cy - 8);
           g.lineTo(cx + peri * sc, cy + 8);
           g.stroke();
-          api.pxLabel(g, cx + peri * sc - 26, cy - 18, 'perihelion ' + peri.toFixed(2) + ' AU', 'rgba(34,211,238,0.95)');
+          api.pxLabel(
+            g,
+            cx + peri * sc - 26,
+            cy - 18,
+            'perihelion ' + peri.toFixed(2) + ' AU',
+            'rgba(34,211,238,0.95)'
+          );
           g.strokeStyle = 'rgba(154,168,195,0.6)';
           g.beginPath();
           g.moveTo(cx - apo * sc, cy - 8);
           g.lineTo(cx - apo * sc, cy + 8);
           g.stroke();
-          api.pxLabel(g, cx - apo * sc - 20, cy + 32, 'aphelion ' + apo.toFixed(2) + ' AU', 'rgba(154,168,195,0.95)');
+          api.pxLabel(
+            g,
+            cx - apo * sc - 20,
+            cy + 32,
+            'aphelion ' + apo.toFixed(2) + ' AU',
+            'rgba(154,168,195,0.95)'
+          );
 
           /* current true anomaly */
           const rr2 = (a * (1 - e * e)) / (1 + e * Math.cos(P.th));
@@ -386,8 +403,26 @@ Sims.register(
           g.fill();
 
           api.pxLabel(g, 20, 22, 'KEPLER TRANSFER GEOMETRY', 'rgba(232,237,247,0.8)');
-          api.pxLabel(g, 20, H - 52, 'e = ' + e.toFixed(2) + ' · a = ' + a.toFixed(1) + ' AU · θ = ' + P.th.toFixed(2) + ' rad', 'rgba(154,168,195,0.95)');
-          api.pxLabel(g, 20, H - 30, 'r = ' + P.r.toFixed(2) + ' AU · v = √(20(2/r − 1/a)) = ' + P.v.toFixed(2) + ' u/s', 'rgba(34,211,238,0.95)');
+          api.pxLabel(
+            g,
+            20,
+            H - 52,
+            'e = ' +
+              e.toFixed(2) +
+              ' · a = ' +
+              a.toFixed(1) +
+              ' AU · θ = ' +
+              P.th.toFixed(2) +
+              ' rad',
+            'rgba(154,168,195,0.95)'
+          );
+          api.pxLabel(
+            g,
+            20,
+            H - 30,
+            'r = ' + P.r.toFixed(2) + ' AU · v = √(20(2/r − 1/a)) = ' + P.v.toFixed(2) + ' u/s',
+            'rgba(34,211,238,0.95)'
+          );
         }
 
         /* ---- pump ---- */
@@ -765,8 +800,32 @@ Sims.register(
           g.fill();
 
           api.pxLabel(g, 20, 22, 'WAVE PROFILE AT THE GAUGE (z = 0)', 'rgba(232,237,247,0.8)');
-          api.pxLabel(g, 20, 40, 'y = A·sin(kx − ωt) · k = 2π/λ = ' + k.toFixed(2) + ' · ω = 2πf = ' + om.toFixed(2) + ' rad/s', 'rgba(34,211,238,0.95)');
-          api.pxLabel(g, 20, H - 30, 'A = ' + A.toFixed(2) + ' m · λ = ' + wl.toFixed(1) + ' m · f = ' + f.toFixed(2) + ' Hz → v = f·λ = ' + (f * wl).toFixed(2) + ' m/s', 'rgba(251,191,36,0.95)');
+          api.pxLabel(
+            g,
+            20,
+            40,
+            'y = A·sin(kx − ωt) · k = 2π/λ = ' +
+              k.toFixed(2) +
+              ' · ω = 2πf = ' +
+              om.toFixed(2) +
+              ' rad/s',
+            'rgba(34,211,238,0.95)'
+          );
+          api.pxLabel(
+            g,
+            20,
+            H - 30,
+            'A = ' +
+              A.toFixed(2) +
+              ' m · λ = ' +
+              wl.toFixed(1) +
+              ' m · f = ' +
+              f.toFixed(2) +
+              ' Hz → v = f·λ = ' +
+              (f * wl).toFixed(2) +
+              ' m/s',
+            'rgba(251,191,36,0.95)'
+          );
         }
 
         /* ---- pump ---- */
@@ -874,7 +933,11 @@ Sims.register(
             };
           },
           question() {
-            return 'Predict first: on the v = f·λ sweep (λ = ' + (WL ? WL.get().toFixed(1) : '—') + ' m), how fast does the surface travel at f = 1.50 Hz?';
+            return (
+              'Predict first: on the v = f·λ sweep (λ = ' +
+              (WL ? WL.get().toFixed(1) : '—') +
+              ' m), how fast does the surface travel at f = 1.50 Hz?'
+            );
           },
           observe() {
             const hit = api.graphs[1].valueAt('v', 1.5);

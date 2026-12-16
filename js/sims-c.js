@@ -117,10 +117,19 @@ Sims.register(
           state.h0 = v;
           reset();
         });
-        const sD = api.SU.slider(api.panel, 'Drag coefficient', 0, 0.4, 0.01, 0, (v) => {
-          state.drag = v;
-          reset();
-        }, (v) => v.toFixed(2));
+        const sD = api.SU.slider(
+          api.panel,
+          'Drag coefficient',
+          0,
+          0.4,
+          0.01,
+          0,
+          (v) => {
+            state.drag = v;
+            reset();
+          },
+          (v) => v.toFixed(2)
+        );
         api.SU.btn(api.panel, 'Launch', () => api.transport.reset(), true);
 
         /* --- readouts --- */
@@ -133,7 +142,9 @@ Sims.register(
           const th = (state.ang * Math.PI) / 180;
           const u = state.u,
             h = state.h0;
-          const R = ((u * Math.cos(th)) / G) * (u * Math.sin(th) + Math.sqrt((u * Math.sin(th)) ** 2 + 2 * G * h));
+          const R =
+            ((u * Math.cos(th)) / G) *
+            (u * Math.sin(th) + Math.sqrt((u * Math.sin(th)) ** 2 + 2 * G * h));
           const Hmax = h + (u * u * Math.sin(th) ** 2) / (2 * G);
           return { R, Hmax };
         }
@@ -301,7 +312,9 @@ Sims.register(
           for (let i = 0; i <= 60; i++) {
             const x = (id.R * i) / 60;
             const y =
-              state.h0 + Math.tan(th) * x - (G * x * x) / (2 * state.u * state.u * Math.cos(th) ** 2);
+              state.h0 +
+              Math.tan(th) * x -
+              (G * x * x) / (2 * state.u * state.u * Math.cos(th) ** 2);
             if (y < 0) break;
             const px = x0 + x * scale,
               py = groundY - y * scale;
@@ -442,7 +455,11 @@ Sims.register(
           },
           targetTime: () => api.state.targetFor(),
           question() {
-            return 'Predict first: what height is the shell at t = ' + api.state.targetFor().toFixed(2) + ' s?';
+            return (
+              'Predict first: what height is the shell at t = ' +
+              api.state.targetFor().toFixed(2) +
+              ' s?'
+            );
           },
           observe() {
             const hit = api.graphs[0].valueAt('y', api.state.targetFor());
@@ -464,7 +481,9 @@ Sims.register(
               '² ≈ ' +
               y.toFixed(1) +
               ' m. Drag ' +
-              (ctx.drag > 0 ? 'lowers the real path slightly' : 'is off, so the ideal parabola is exact') +
+              (ctx.drag > 0
+                ? 'lowers the real path slightly'
+                : 'is off, so the ideal parabola is exact') +
               '.'
             );
           },
@@ -527,10 +546,42 @@ Sims.register(
         { id: 'science', label: 'Oscillation analysis' }
       ],
       presets: [
-        { label: 'Stock suspension', apply: (s) => { s.m = 1.5; s.k = 25; s.d = 0; s.am = 80; } },
-        { label: 'Stiff track spring', apply: (s) => { s.m = 1.5; s.k = 60; s.d = 0; s.am = 80; } },
-        { label: 'Heavy load', apply: (s) => { s.m = 4; s.k = 25; s.d = 0; s.am = 80; } },
-        { label: 'Worn damper', apply: (s) => { s.m = 1.5; s.k = 25; s.d = 3; s.am = 80; } }
+        {
+          label: 'Stock suspension',
+          apply: (s) => {
+            s.m = 1.5;
+            s.k = 25;
+            s.d = 0;
+            s.am = 80;
+          }
+        },
+        {
+          label: 'Stiff track spring',
+          apply: (s) => {
+            s.m = 1.5;
+            s.k = 60;
+            s.d = 0;
+            s.am = 80;
+          }
+        },
+        {
+          label: 'Heavy load',
+          apply: (s) => {
+            s.m = 4;
+            s.k = 25;
+            s.d = 0;
+            s.am = 80;
+          }
+        },
+        {
+          label: 'Worn damper',
+          apply: (s) => {
+            s.m = 1.5;
+            s.k = 25;
+            s.d = 3;
+            s.am = 80;
+          }
+        }
       ],
       graphs: [
         {
@@ -585,21 +636,57 @@ Sims.register(
         }
 
         /* ---- controls (DOM order M, K, D, AM is the legacy contract) ---- */
-        const sM = api.SU.slider(api.panel, 'Mass m (kg)', 0.5, 5, 0.25, 1.5, (v) => {
-          S.m = v;
-          reset();
-        }, (v) => v.toFixed(2) + ' kg');
-        const sK = api.SU.slider(api.panel, 'Spring k (N/m)', 5, 80, 1, 25, (v) => {
-          S.k = v;
-          reset();
-        }, (v) => v + ' N/m');
-        const sD = api.SU.slider(api.panel, 'Damping c (N·s/m)', 0, 12, 0.1, 0, (v) => {
-          S.d = v;
-        }, (v) => v.toFixed(1));
-        const sA = api.SU.slider(api.panel, 'Amplitude A (px)', 30, 110, 5, 80, (v) => {
-          S.am = v;
-          reset();
-        }, (v) => v + ' px');
+        const sM = api.SU.slider(
+          api.panel,
+          'Mass m (kg)',
+          0.5,
+          5,
+          0.25,
+          1.5,
+          (v) => {
+            S.m = v;
+            reset();
+          },
+          (v) => v.toFixed(2) + ' kg'
+        );
+        const sK = api.SU.slider(
+          api.panel,
+          'Spring k (N/m)',
+          5,
+          80,
+          1,
+          25,
+          (v) => {
+            S.k = v;
+            reset();
+          },
+          (v) => v + ' N/m'
+        );
+        const sD = api.SU.slider(
+          api.panel,
+          'Damping c (N·s/m)',
+          0,
+          12,
+          0.1,
+          0,
+          (v) => {
+            S.d = v;
+          },
+          (v) => v.toFixed(1)
+        );
+        const sA = api.SU.slider(
+          api.panel,
+          'Amplitude A (px)',
+          30,
+          110,
+          5,
+          80,
+          (v) => {
+            S.am = v;
+            reset();
+          },
+          (v) => v + ' px'
+        );
         api.SU.btn(api.panel, 'Restart run', () => api.transport.reset(), true);
 
         /* ---- readouts ---- */
@@ -760,7 +847,13 @@ Sims.register(
           g.lineTo(W - 20, H - 24);
           g.stroke();
           api.pxLabel(g, 24, 22, 'PHYSIX SUSPENSION RIG', 'rgba(232,237,247,0.7)');
-          api.pxLabel(g, W - 150, 22, 'T = ' + periodOf().toFixed(2) + ' s', 'rgba(34,211,238,0.9)');
+          api.pxLabel(
+            g,
+            W - 150,
+            22,
+            'T = ' + periodOf().toFixed(2) + ' s',
+            'rgba(34,211,238,0.9)'
+          );
         }
 
         function drawScience() {
@@ -805,9 +898,25 @@ Sims.register(
           g.fillText('m', eqX + S.xPix, midY + 4);
           /* arrows: spring force and velocity */
           const Fs = -S.k * (S.xPix / PX_PER_M);
-          api.pxArrow(g, eqX + S.xPix, midY - 40, Math.max(-90, Math.min(90, Fs * 1.2)), 0, '#f87171', 3);
+          api.pxArrow(
+            g,
+            eqX + S.xPix,
+            midY - 40,
+            Math.max(-90, Math.min(90, Fs * 1.2)),
+            0,
+            '#f87171',
+            3
+          );
           api.pxLabel(g, eqX + S.xPix + 14, midY - 48, 'F = −kx', '#f87171');
-          api.pxArrow(g, eqX + S.xPix, midY + 42, Math.max(-90, Math.min(90, (S.v / PX_PER_M) * 30)), 0, '#34d399', 3);
+          api.pxArrow(
+            g,
+            eqX + S.xPix,
+            midY + 42,
+            Math.max(-90, Math.min(90, (S.v / PX_PER_M) * 30)),
+            0,
+            '#34d399',
+            3
+          );
           api.pxLabel(g, eqX + S.xPix + 14, midY + 58, 'v', '#34d399');
           /* trace strip */
           const gx0 = 30,
@@ -883,7 +992,8 @@ Sims.register(
       probe(api) {
         const S = api.state;
         const z = S.d / (2 * Math.sqrt(S.k / S.m));
-        const regime = z < 0.001 ? 'undamped' : z < 0.99 ? 'underdamped' : z < 1.01 ? 'critical' : 'overdamped';
+        const regime =
+          z < 0.001 ? 'undamped' : z < 0.99 ? 'underdamped' : z < 1.01 ? 'critical' : 'overdamped';
         return {
           t: S.gt,
           x: S.xPix / 60,
@@ -934,12 +1044,17 @@ Sims.register(
               k: S.k,
               d: S.d,
               T: periodOf(),
-              paramsText: 'm = ' + S.m + ' kg, k = ' + S.k + ' N/m, T = ' + periodOf().toFixed(2) + ' s'
+              paramsText:
+                'm = ' + S.m + ' kg, k = ' + S.k + ' N/m, T = ' + periodOf().toFixed(2) + ' s'
             };
           },
           targetTime: targetFor,
           question() {
-            return 'Predict first: starting from maximum displacement, what is the displacement at t = ' + targetFor().toFixed(2) + ' s?';
+            return (
+              'Predict first: starting from maximum displacement, what is the displacement at t = ' +
+              targetFor().toFixed(2) +
+              ' s?'
+            );
           },
           observe() {
             const hit = api.graphs[0].valueAt('x', targetFor());
@@ -993,20 +1108,44 @@ Sims.register(
         { id: 'science', label: 'Wavefront analysis' }
       ],
       presets: [
-        { label: 'Approaching siren', apply: (s) => { s.vs = 55; s.f = 1.2; } },
-        { label: 'Receding siren', apply: (s) => { s.vs = -45; s.f = 1.2; } },
-        { label: 'Stationary source', apply: (s) => { s.vs = 0; s.f = 1.2; } },
-        { label: 'Supersonic', apply: (s) => { s.vs = 150; s.f = 1.2; } }
+        {
+          label: 'Approaching siren',
+          apply: (s) => {
+            s.vs = 55;
+            s.f = 1.2;
+          }
+        },
+        {
+          label: 'Receding siren',
+          apply: (s) => {
+            s.vs = -45;
+            s.f = 1.2;
+          }
+        },
+        {
+          label: 'Stationary source',
+          apply: (s) => {
+            s.vs = 0;
+            s.f = 1.2;
+          }
+        },
+        {
+          label: 'Supersonic',
+          apply: (s) => {
+            s.vs = 150;
+            s.f = 1.2;
+          }
+        }
       ],
       graphs: [
         {
-          title: "Heard frequency f′(t)",
+          title: 'Heard frequency f′(t)',
           xLabel: 'Time',
           xUnit: 's',
           height: 128,
-          yLabel: "f′",
+          yLabel: 'f′',
           yUnit: 'Hz',
-          series: [{ id: 'fheard', label: "f′", unit: 'Hz', color: '#22d3ee' }]
+          series: [{ id: 'fheard', label: 'f′', unit: 'Hz', color: '#22d3ee' }]
         },
         {
           title: 'Wavefront spacing λ′(t) — the measured gap',
@@ -1031,18 +1170,36 @@ Sims.register(
         S.emitAcc = 0;
         S.t = 0;
 
-        const sV = api.SU.slider(api.panel, 'Source velocity', -60, 160, 5, 55, (v) => {
-          S.vs = v;
-          S.rings = [];
-          S.srcX = 60;
-          S.t = 0;
-        }, (v) => v + ' px/s');
-        const sF = api.SU.slider(api.panel, 'Emitted frequency f (Hz)', 0.5, 3, 0.1, 1.2, (v) => {
-          S.f = v;
-        }, (v) => v.toFixed(1) + ' Hz');
+        const sV = api.SU.slider(
+          api.panel,
+          'Source velocity',
+          -60,
+          160,
+          5,
+          55,
+          (v) => {
+            S.vs = v;
+            S.rings = [];
+            S.srcX = 60;
+            S.t = 0;
+          },
+          (v) => v + ' px/s'
+        );
+        const sF = api.SU.slider(
+          api.panel,
+          'Emitted frequency f (Hz)',
+          0.5,
+          3,
+          0.1,
+          1.2,
+          (v) => {
+            S.f = v;
+          },
+          (v) => v.toFixed(1) + ' Hz'
+        );
         api.SU.btn(api.panel, 'Sweep past observer', () => api.transport.reset(), true);
 
-        const rF = api.SU.readout(api.readouts, "Heard f′", '—');
+        const rF = api.SU.readout(api.readouts, 'Heard f′', '—');
         const rGap = api.SU.readout(api.readouts, 'Wavefront gap λ′', '—');
         const rSt = api.SU.readout(api.readouts, 'Status', '—');
 
@@ -1195,7 +1352,13 @@ Sims.register(
           g.textAlign = 'center';
           g.fillText('observer', o.obsX, roadY + 50);
           api.pxLabel(g, 20, 22, 'PHYSIX ROADSIDE DOPPLER', 'rgba(232,237,247,0.7)');
-          api.pxLabel(g, W - 210, 22, "f′ = " + o.fHeard.toFixed(2) + ' Hz', 'rgba(34,211,238,0.95)');
+          api.pxLabel(
+            g,
+            W - 210,
+            22,
+            'f′ = ' + o.fHeard.toFixed(2) + ' Hz',
+            'rgba(34,211,238,0.95)'
+          );
         }
 
         function drawScience(o) {
@@ -1253,7 +1416,13 @@ Sims.register(
             g.moveTo(x2, y - 5);
             g.lineTo(x2, y + 5);
             g.stroke();
-            api.pxLabel(g, (x1 + x2) / 2 - 12, y - 10, "λ′ = " + (x2 - x1).toFixed(1) + ' px', '#fbbf24');
+            api.pxLabel(
+              g,
+              (x1 + x2) / 2 - 12,
+              y - 10,
+              'λ′ = ' + (x2 - x1).toFixed(1) + ' px',
+              '#fbbf24'
+            );
           }
           api.pxLabel(g, 20, 22, 'f′ = f · c / (c − v_source)', 'rgba(232,237,247,0.8)');
           api.pxLabel(g, 20, 40, 'c = ' + C + ' px/s', 'rgba(107,122,153,0.9)');
@@ -1261,7 +1430,10 @@ Sims.register(
             g,
             W - 250,
             22,
-            (o.vr > 0 ? 'approaching' : o.vr < 0 ? 'receding' : 'stationary') + ' · vr = ' + o.vr.toFixed(0) + ' px/s',
+            (o.vr > 0 ? 'approaching' : o.vr < 0 ? 'receding' : 'stationary') +
+              ' · vr = ' +
+              o.vr.toFixed(0) +
+              ' px/s',
             o.vr > 0 ? '#34d399' : o.vr < 0 ? '#fbbf24' : 'rgba(232,237,247,0.8)'
           );
         }
@@ -1372,7 +1544,11 @@ Sims.register(
           },
           targetTime: () => TARGET,
           question() {
-            return 'Predict first: what frequency does the observer hear at t = ' + TARGET.toFixed(1) + ' s?';
+            return (
+              'Predict first: what frequency does the observer hear at t = ' +
+              TARGET.toFixed(1) +
+              ' s?'
+            );
           },
           observe() {
             const hit = api.graphs[0].valueAt('fheard', TARGET);
@@ -1382,8 +1558,12 @@ Sims.register(
             return (
               'The source moves toward the observer, so each wavefront starts closer than the last: the spacing is ' +
               '(c − v)/f and the heard frequency is f′ = f·c/(c − v) = ' +
-              ctx.f.toFixed(1) + ' × 90/(90 − ' + ctx.vr.toFixed(0) + ') ≈ ' +
-              (ctx.f * 90 / Math.max(20, 90 - ctx.vr)).toFixed(2) + ' Hz. ' +
+              ctx.f.toFixed(1) +
+              ' × 90/(90 − ' +
+              ctx.vr.toFixed(0) +
+              ') ≈ ' +
+              ((ctx.f * 90) / Math.max(20, 90 - ctx.vr)).toFixed(2) +
+              ' Hz. ' +
               'Receding, the same algebra gives a lower pitch — this is the shift an ultrasound probe maps to blood velocity.'
             );
           },

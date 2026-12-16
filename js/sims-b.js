@@ -27,10 +27,38 @@ Sims.register(
         { id: 'science', label: 'Wave trace' }
       ],
       presets: [
-        { label: 'Default 1 Hz', apply: (s) => { s.f = 1; s.lambda = 180; s.A = 45; } },
-        { label: 'Slow swell', apply: (s) => { s.f = 0.4; s.lambda = 260; s.A = 60; } },
-        { label: 'Choppy water', apply: (s) => { s.f = 2.4; s.lambda = 90; s.A = 30; } },
-        { label: 'Long swell', apply: (s) => { s.f = 0.6; s.lambda = 380; s.A = 70; } }
+        {
+          label: 'Default 1 Hz',
+          apply: (s) => {
+            s.f = 1;
+            s.lambda = 180;
+            s.A = 45;
+          }
+        },
+        {
+          label: 'Slow swell',
+          apply: (s) => {
+            s.f = 0.4;
+            s.lambda = 260;
+            s.A = 60;
+          }
+        },
+        {
+          label: 'Choppy water',
+          apply: (s) => {
+            s.f = 2.4;
+            s.lambda = 90;
+            s.A = 30;
+          }
+        },
+        {
+          label: 'Long swell',
+          apply: (s) => {
+            s.f = 0.6;
+            s.lambda = 380;
+            s.A = 70;
+          }
+        }
       ],
       graphs: [
         {
@@ -86,17 +114,44 @@ Sims.register(
         }
 
         /* --- controls --- */
-        const sF = api.SU.slider(api.panel, 'Frequency f', 0.2, 3, 0.05, 1, (v) => {
-          state.f = v;
-          sync();
-        }, (v) => v.toFixed(2) + ' Hz');
-        const sL = api.SU.slider(api.panel, 'Wavelength λ', 60, 400, 5, 180, (v) => {
-          state.lambda = v;
-          sync();
-        }, (v) => v.toFixed(0) + ' px');
-        const sA = api.SU.slider(api.panel, 'Amplitude A', 10, 80, 2, 45, (v) => {
-          state.A = v;
-        }, (v) => v.toFixed(0) + ' px');
+        const sF = api.SU.slider(
+          api.panel,
+          'Frequency f',
+          0.2,
+          3,
+          0.05,
+          1,
+          (v) => {
+            state.f = v;
+            sync();
+          },
+          (v) => v.toFixed(2) + ' Hz'
+        );
+        const sL = api.SU.slider(
+          api.panel,
+          'Wavelength λ',
+          60,
+          400,
+          5,
+          180,
+          (v) => {
+            state.lambda = v;
+            sync();
+          },
+          (v) => v.toFixed(0) + ' px'
+        );
+        const sA = api.SU.slider(
+          api.panel,
+          'Amplitude A',
+          10,
+          80,
+          2,
+          45,
+          (v) => {
+            state.A = v;
+          },
+          (v) => v.toFixed(0) + ' px'
+        );
 
         /* --- measurements --- */
         const rV = api.SU.readout(api.readouts, 'Wave speed v = f λ', '180 px/s');
@@ -258,7 +313,11 @@ Sims.register(
           g.textAlign = 'left';
           g.fillStyle = 'rgba(232,237,247,0.85)';
           g.fillText(
-            'v = f λ = ' + speed().toFixed(0) + ' px/s   ·   T = ' + (1 / state.f).toFixed(2) + ' s',
+            'v = f λ = ' +
+              speed().toFixed(0) +
+              ' px/s   ·   T = ' +
+              (1 / state.f).toFixed(2) +
+              ' s',
             14,
             H - 14
           );
@@ -350,12 +409,15 @@ Sims.register(
             return {
               f: api.state.f,
               lambda: api.state.lambda,
-              paramsText: 'f = ' + api.state.f.toFixed(2) + ' Hz · λ = ' + api.state.lambda.toFixed(0) + ' px'
+              paramsText:
+                'f = ' + api.state.f.toFixed(2) + ' Hz · λ = ' + api.state.lambda.toFixed(0) + ' px'
             };
           },
           targetTime: () => TARGET,
           question() {
-            return 'Predict first: how far has one crest travelled after ' + TARGET.toFixed(1) + ' s?';
+            return (
+              'Predict first: how far has one crest travelled after ' + TARGET.toFixed(1) + ' s?'
+            );
           },
           observe() {
             const hit = api.graphs[1].valueAt('crest', TARGET);
@@ -374,7 +436,7 @@ Sims.register(
               TARGET.toFixed(1) +
               ' s that is ' +
               (v * TARGET).toFixed(0) +
-              ' px. The graph records the crest\'s actual position each step, so its slope is the speed.'
+              " px. The graph records the crest's actual position each step, so its slope is the speed."
             );
           },
           onLock() {
@@ -404,7 +466,9 @@ Sims.register(
           crest: ((2 * Math.PI * s.f * s.t) / ((2 * Math.PI) / s.lambda)) % s.lambda,
           T: 1 / s.f,
           v: s.f * s.lambda,
-          state: { crest: +(((2 * Math.PI * s.f * s.t) / ((2 * Math.PI) / s.lambda)) % s.lambda).toFixed(6) }
+          state: {
+            crest: +(((2 * Math.PI * s.f * s.t) / ((2 * Math.PI) / s.lambda)) % s.lambda).toFixed(6)
+          }
         };
       }
     }),
@@ -433,10 +497,34 @@ Sims.register(
         { id: 'science', label: 'Schematic' }
       ],
       presets: [
-        { label: 'Bench cell 12 V', apply: (s) => { s.V = 12; s.R = 24; } },
-        { label: 'Heavy load', apply: (s) => { s.V = 24; s.R = 8; } },
-        { label: 'Low current', apply: (s) => { s.V = 3; s.R = 100; } },
-        { label: 'Dim bulb', apply: (s) => { s.V = 6; s.R = 60; } }
+        {
+          label: 'Bench cell 12 V',
+          apply: (s) => {
+            s.V = 12;
+            s.R = 24;
+          }
+        },
+        {
+          label: 'Heavy load',
+          apply: (s) => {
+            s.V = 24;
+            s.R = 8;
+          }
+        },
+        {
+          label: 'Low current',
+          apply: (s) => {
+            s.V = 3;
+            s.R = 100;
+          }
+        },
+        {
+          label: 'Dim bulb',
+          apply: (s) => {
+            s.V = 6;
+            s.R = 60;
+          }
+        }
       ],
       graphs: [
         {
@@ -490,15 +578,41 @@ Sims.register(
         }
 
         /* --- controls --- */
-        const sV = api.SU.slider(api.panel, 'Battery V', 1.5, 24, 0.5, 12, (v) => {
-          state.V = v;
-          sync();
-        }, (v) => v.toFixed(1) + ' V');
-        const sR = api.SU.slider(api.panel, 'Resistance R', 2, 100, 1, 24, (v) => {
-          state.R = v;
-          sync();
-        }, (v) => v.toFixed(0) + ' Ω');
-        api.SU.btn(api.panel, 'Reset charge', () => { reset(); sync(); }, true);
+        const sV = api.SU.slider(
+          api.panel,
+          'Battery V',
+          1.5,
+          24,
+          0.5,
+          12,
+          (v) => {
+            state.V = v;
+            sync();
+          },
+          (v) => v.toFixed(1) + ' V'
+        );
+        const sR = api.SU.slider(
+          api.panel,
+          'Resistance R',
+          2,
+          100,
+          1,
+          24,
+          (v) => {
+            state.R = v;
+            sync();
+          },
+          (v) => v.toFixed(0) + ' Ω'
+        );
+        api.SU.btn(
+          api.panel,
+          'Reset charge',
+          () => {
+            reset();
+            sync();
+          },
+          true
+        );
 
         /* --- measurements --- */
         const rI = api.SU.readout(api.readouts, 'Current I = V/R', '0.00 A');
@@ -631,7 +745,13 @@ Sims.register(
           g.fillText('I = ' + I.toFixed(2) + ' A', Rr + 44, ly - 16);
           g.fillText('P = ' + P.toFixed(1) + ' W', Rr + 44, ly + 4);
 
-          api.pxLabel(g, 24, 30, 'PHYSIX CIRCUIT BENCH · ideal cell, no internal resistance', 'rgba(154,168,195,0.75)');
+          api.pxLabel(
+            g,
+            24,
+            30,
+            'PHYSIX CIRCUIT BENCH · ideal cell, no internal resistance',
+            'rgba(154,168,195,0.75)'
+          );
         }
 
         function drawSchematic() {
@@ -797,12 +917,17 @@ Sims.register(
               V: api.state.V,
               R: api.state.R,
               I: api.state.V / api.state.R,
-              paramsText: 'V = ' + api.state.V.toFixed(1) + ' V · R = ' + api.state.R.toFixed(0) + ' Ω'
+              paramsText:
+                'V = ' + api.state.V.toFixed(1) + ' V · R = ' + api.state.R.toFixed(0) + ' Ω'
             };
           },
           targetTime: () => TARGET,
           question() {
-            return 'Predict first: how much charge has passed the cell after ' + TARGET.toFixed(1) + ' s?';
+            return (
+              'Predict first: how much charge has passed the cell after ' +
+              TARGET.toFixed(1) +
+              ' s?'
+            );
           },
           observe() {
             const hit = api.graphs[0].valueAt('q', TARGET);
@@ -810,7 +935,7 @@ Sims.register(
           },
           explain(r, ctx) {
             return (
-              'Ohm\'s law gives I = V/R = ' +
+              "Ohm's law gives I = V/R = " +
               ctx.V.toFixed(1) +
               '/' +
               ctx.R.toFixed(0) +
@@ -880,10 +1005,38 @@ Sims.register(
         { id: 'science', label: 'Orbit geometry' }
       ],
       presets: [
-        { label: 'Reference beam', apply: (s) => { s.v = 140; s.b = 2; s.qm = 0.15; } },
-        { label: 'Tight orbit', apply: (s) => { s.v = 140; s.b = 4; s.qm = 0.4; } },
-        { label: 'Reversed field', apply: (s) => { s.v = 140; s.b = -2; s.qm = 0.15; } },
-        { label: 'Field switched off', apply: (s) => { s.v = 140; s.b = 0; s.qm = 0.15; } }
+        {
+          label: 'Reference beam',
+          apply: (s) => {
+            s.v = 140;
+            s.b = 2;
+            s.qm = 0.15;
+          }
+        },
+        {
+          label: 'Tight orbit',
+          apply: (s) => {
+            s.v = 140;
+            s.b = 4;
+            s.qm = 0.4;
+          }
+        },
+        {
+          label: 'Reversed field',
+          apply: (s) => {
+            s.v = 140;
+            s.b = -2;
+            s.qm = 0.15;
+          }
+        },
+        {
+          label: 'Field switched off',
+          apply: (s) => {
+            s.v = 140;
+            s.b = 0;
+            s.qm = 0.15;
+          }
+        }
       ],
       graphs: [
         {
@@ -1052,7 +1205,13 @@ Sims.register(
             g,
             18,
             36,
-            'B = ' + S.b.toFixed(1) + ' · q/m = ' + S.qm.toFixed(2) + ' · v = ' + S.v.toFixed(0) + ' px/s',
+            'B = ' +
+              S.b.toFixed(1) +
+              ' · q/m = ' +
+              S.qm.toFixed(2) +
+              ' · v = ' +
+              S.v.toFixed(0) +
+              ' px/s',
             'rgba(34,211,238,0.9)'
           );
         }
@@ -1257,7 +1416,7 @@ Sims.register(
             return hit ? { value: hit.y, exact: hit.exact } : null;
           },
           explain(r, ctx) {
-            const th = ((ctx.w * TARGET * 180) / Math.PI);
+            const th = (ctx.w * TARGET * 180) / Math.PI;
             return (
               'The magnetic force is always perpendicular to the velocity, so it can only turn the charge, ' +
               'never slow it down — that is why the speed trace stays flat while the angle trace climbs. The ' +
@@ -1311,10 +1470,34 @@ Sims.register(
         { id: 'science', label: 'Distance & speed' }
       ],
       presets: [
-        { label: 'Cruise', apply: (s) => { s.u = 4; s.a = 1; } },
-        { label: 'Hard braking', apply: (s) => { s.u = 12; s.a = -4; } },
-        { label: 'Launch from rest', apply: (s) => { s.u = 0; s.a = 2; } },
-        { label: 'Reversing', apply: (s) => { s.u = -8; s.a = 1; } }
+        {
+          label: 'Cruise',
+          apply: (s) => {
+            s.u = 4;
+            s.a = 1;
+          }
+        },
+        {
+          label: 'Hard braking',
+          apply: (s) => {
+            s.u = 12;
+            s.a = -4;
+          }
+        },
+        {
+          label: 'Launch from rest',
+          apply: (s) => {
+            s.u = 0;
+            s.a = 2;
+          }
+        },
+        {
+          label: 'Reversing',
+          apply: (s) => {
+            s.u = -8;
+            s.a = 1;
+          }
+        }
       ],
       graphs: [
         {

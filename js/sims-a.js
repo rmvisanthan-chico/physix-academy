@@ -43,10 +43,7 @@ export const Sims = {
         return;
       }
     }
-    const frame = SU.el(
-      'div',
-      'sim-frame' + (def.chrome === 'workstation' ? ' sim-frame-ws' : '')
-    );
+    const frame = SU.el('div', 'sim-frame' + (def.chrome === 'workstation' ? ' sim-frame-ws' : ''));
     /* Workstation sims (chrome: 'workstation') build their own header via
        js/sim-ui.js; the generic head would duplicate the title. */
     if (def.chrome !== 'workstation') {
@@ -287,19 +284,11 @@ Sims.register(
         }
 
         /* --- controls (same ranges / defaults / formatting as before) --- */
-        const sF = api.SU.slider(
-          api.panel,
-          'Push force F (N)',
-          -60,
-          60,
-          1,
-          20,
-          (v) => {
-            state.F = v;
-            reset();
-            sync();
-          }
-        );
+        const sF = api.SU.slider(api.panel, 'Push force F (N)', -60, 60, 1, 20, (v) => {
+          state.F = v;
+          reset();
+          sync();
+        });
         const sM = api.SU.slider(api.panel, 'Mass m (kg)', 1, 20, 0.5, 6, (v) => {
           state.m = v;
           sync();
@@ -494,15 +483,39 @@ Sims.register(
           const fr = state.fr;
           /* Force arrows share one scale (kf px/N), exactly as the original. */
           api.pxArrow(g, cx + bw / 2, cy, F * kf, 0, '#fbbf24', 4);
-          api.pxLabel(g, cx + bw / 2 + F * kf + 8, cy - 10, 'F = ' + F.toFixed(0) + ' N', '#fbbf24');
+          api.pxLabel(
+            g,
+            cx + bw / 2 + F * kf + 8,
+            cy - 10,
+            'F = ' + F.toFixed(0) + ' N',
+            '#fbbf24'
+          );
           if (Math.abs(fr) > 0.5) {
             api.pxArrow(g, cx - bw / 2, cy, -fr * kf, 0, '#34d399', 4);
-            api.pxLabel(g, cx - bw / 2 - fr * kf - 66, cy + 18, 'f = ' + fr.toFixed(0) + ' N', '#34d399');
+            api.pxLabel(
+              g,
+              cx - bw / 2 - fr * kf - 66,
+              cy + 18,
+              'f = ' + fr.toFixed(0) + ' N',
+              '#34d399'
+            );
           }
           api.pxArrow(g, cx, cy + bh / 2, 0, N * kf * 0.55, '#9aa8c3', 3);
-          api.pxLabel(g, cx + 12, cy + bh / 2 + N * kf * 0.55 + 12, 'mg = ' + N.toFixed(0) + ' N', '#9aa8c3');
+          api.pxLabel(
+            g,
+            cx + 12,
+            cy + bh / 2 + N * kf * 0.55 + 12,
+            'mg = ' + N.toFixed(0) + ' N',
+            '#9aa8c3'
+          );
           api.pxArrow(g, cx, cy - bh / 2, 0, -N * kf * 0.55, '#9aa8c3', 3);
-          api.pxLabel(g, cx + 12, cy - bh / 2 - N * kf * 0.55 - 14, 'N = ' + N.toFixed(0) + ' N', '#9aa8c3');
+          api.pxLabel(
+            g,
+            cx + 12,
+            cy - bh / 2 - N * kf * 0.55 - 14,
+            'N = ' + N.toFixed(0) + ' N',
+            '#9aa8c3'
+          );
 
           g.textAlign = 'center';
           g.font = '11px "DM Mono", monospace';
@@ -603,7 +616,12 @@ Sims.register(
               m: api.state.m,
               mu: api.state.mu,
               paramsText:
-                'F = ' + api.state.F.toFixed(0) + ' N · m = ' + api.state.m + ' kg · μ = ' + api.state.mu.toFixed(2)
+                'F = ' +
+                api.state.F.toFixed(0) +
+                ' N · m = ' +
+                api.state.m +
+                ' kg · μ = ' +
+                api.state.mu.toFixed(2)
             };
           },
           targetTime: () => TARGET,
@@ -700,10 +718,38 @@ Sims.register(
         { id: 'science', label: 'Energy budget' }
       ],
       presets: [
-        { label: 'Rig arm 1.5 m', apply: (s) => { s.L = 150; s.m = 1; s.dmp = 0; } },
-        { label: 'Short arm', apply: (s) => { s.L = 90; s.m = 1; s.dmp = 0; } },
-        { label: 'Heavy gondola', apply: (s) => { s.L = 150; s.m = 3; s.dmp = 0; } },
-        { label: 'Damped bearings', apply: (s) => { s.L = 150; s.m = 1; s.dmp = 0.05; } }
+        {
+          label: 'Rig arm 1.5 m',
+          apply: (s) => {
+            s.L = 150;
+            s.m = 1;
+            s.dmp = 0;
+          }
+        },
+        {
+          label: 'Short arm',
+          apply: (s) => {
+            s.L = 90;
+            s.m = 1;
+            s.dmp = 0;
+          }
+        },
+        {
+          label: 'Heavy gondola',
+          apply: (s) => {
+            s.L = 150;
+            s.m = 3;
+            s.dmp = 0;
+          }
+        },
+        {
+          label: 'Damped bearings',
+          apply: (s) => {
+            s.L = 150;
+            s.m = 1;
+            s.dmp = 0.05;
+          }
+        }
       ],
       graphs: [
         {
@@ -811,22 +857,57 @@ Sims.register(
         }
 
         /* --- controls (ranges and defaults unchanged) --- */
-        const sL = api.SU.slider(api.panel, 'Arm length L', 90, 200, 5, 150, (v) => {
-          state.L = v;
-          reset();
-          sync();
-        }, (v) => (v / 100).toFixed(2) + ' m');
-        const sM = api.SU.slider(api.panel, 'Bob mass m', 0.5, 3, 0.25, 1, (v) => {
-          state.m = v;
-          reset();
-          sync();
-        }, (v) => v.toFixed(2) + ' kg');
-        const sD = api.SU.slider(api.panel, 'Bearing damping', 0, 0.06, 0.005, 0, (v) => {
-          state.dmp = v;
-          reset();
-          sync();
-        }, (v) => v.toFixed(3));
-        api.SU.btn(api.panel, 'Release from 48°', () => { reset(); sync(); }, true);
+        const sL = api.SU.slider(
+          api.panel,
+          'Arm length L',
+          90,
+          200,
+          5,
+          150,
+          (v) => {
+            state.L = v;
+            reset();
+            sync();
+          },
+          (v) => (v / 100).toFixed(2) + ' m'
+        );
+        const sM = api.SU.slider(
+          api.panel,
+          'Bob mass m',
+          0.5,
+          3,
+          0.25,
+          1,
+          (v) => {
+            state.m = v;
+            reset();
+            sync();
+          },
+          (v) => v.toFixed(2) + ' kg'
+        );
+        const sD = api.SU.slider(
+          api.panel,
+          'Bearing damping',
+          0,
+          0.06,
+          0.005,
+          0,
+          (v) => {
+            state.dmp = v;
+            reset();
+            sync();
+          },
+          (v) => v.toFixed(3)
+        );
+        api.SU.btn(
+          api.panel,
+          'Release from 48°',
+          () => {
+            reset();
+            sync();
+          },
+          true
+        );
 
         /* --- measurements --- */
         const rPe = api.SU.readout(api.readouts, 'Potential (PE)', '0.00 J');
@@ -852,7 +933,7 @@ Sims.register(
         sync();
 
         /* --- geometry --- */
-        const px = W * 0.40;
+        const px = W * 0.4;
         const py = 46;
         const bobR = () => 10 + state.m * 4;
         const bobPos = () => ({
@@ -905,8 +986,14 @@ Sims.register(
           for (const sign of [-1, 1]) {
             const a = Math.PI / 2 - sign * TH0;
             g.beginPath();
-            g.moveTo(px + Math.sin(sign * TH0) * (state.L - 14), py + Math.cos(sign * TH0) * (state.L - 14));
-            g.lineTo(px + Math.sin(sign * TH0) * (state.L + 14), py + Math.cos(sign * TH0) * (state.L + 14));
+            g.moveTo(
+              px + Math.sin(sign * TH0) * (state.L - 14),
+              py + Math.cos(sign * TH0) * (state.L - 14)
+            );
+            g.lineTo(
+              px + Math.sin(sign * TH0) * (state.L + 14),
+              py + Math.cos(sign * TH0) * (state.L + 14)
+            );
             g.stroke();
           }
 
@@ -938,7 +1025,14 @@ Sims.register(
             g.shadowColor = 'rgba(251,191,36,0.65)';
             g.shadowBlur = 18;
           }
-          const grad = g.createRadialGradient(b.x - bobR() * 0.3, b.y - bobR() * 0.3, 2, b.x, b.y, bobR());
+          const grad = g.createRadialGradient(
+            b.x - bobR() * 0.3,
+            b.y - bobR() * 0.3,
+            2,
+            b.x,
+            b.y,
+            bobR()
+          );
           grad.addColorStop(0, '#ffd977');
           grad.addColorStop(1, '#d97706');
           g.fillStyle = grad;
@@ -953,7 +1047,7 @@ Sims.register(
           g.stroke();
 
           /* current speed vector, scaled from real tangential speed */
-          const vt = state.L / PX_PER_M * state.om; /* m/s */
+          const vt = (state.L / PX_PER_M) * state.om; /* m/s */
           const k = 9; /* px per (m/s) */
           if (Math.abs(vt) > 0.05) {
             api.pxArrow(
@@ -1033,7 +1127,7 @@ Sims.register(
           /* energy bars — one shared scale, the theoretical release energy */
           const E = state.pe + state.ke;
           const Emax = Math.max(
-            (state.m * 9.8 * (state.L / PX_PER_M) * (1 - Math.cos(TH0))) || 1e-9,
+            state.m * 9.8 * (state.L / PX_PER_M) * (1 - Math.cos(TH0)) || 1e-9,
             E,
             1e-9
           );
@@ -1061,11 +1155,7 @@ Sims.register(
 
           g.fillStyle = 'rgba(232,237,247,0.6)';
           g.textAlign = 'left';
-          g.fillText(
-            'E = ½ m (Lω)² + m g L (1 − cos θ)   ·   ideal: no bearing loss',
-            x0,
-            H - 18
-          );
+          g.fillText('E = ½ m (Lω)² + m g L (1 − cos θ)   ·   ideal: no bearing loss', x0, H - 18);
         }
 
         function draw() {
@@ -1091,7 +1181,12 @@ Sims.register(
           if (acc > FIXED) acc = 0;
           if (n > 0) {
             api.graphs[0].push({ t: state.t, theta: (state.th * 180) / Math.PI });
-            api.graphs[1].push({ t: state.t, pe: state.pe, ke: state.ke, total: state.pe + state.ke });
+            api.graphs[1].push({
+              t: state.t,
+              pe: state.pe,
+              ke: state.ke,
+              total: state.pe + state.ke
+            });
             const b = bobPos();
             state.trail.push(b);
             if (state.trail.length > 22) state.trail.shift();
@@ -1160,7 +1255,12 @@ Sims.register(
               m: s.m,
               dmp: s.dmp,
               paramsText:
-                'L = ' + (s.L / 100).toFixed(2) + ' m · m = ' + s.m.toFixed(2) + ' kg · damping ' + s.dmp.toFixed(3)
+                'L = ' +
+                (s.L / 100).toFixed(2) +
+                ' m · m = ' +
+                s.m.toFixed(2) +
+                ' kg · damping ' +
+                s.dmp.toFixed(3)
             };
           },
           targetTime: () => TARGET,
@@ -1382,13 +1482,9 @@ Sims.register(
         function computeTarget() {
           const rA = rad(S.m1);
           const rB = rad(S.m2);
-          const tWall = Math.min(
-            timeToWall(W * 0.22, rA, S.v1),
-            timeToWall(W * 0.78, rB, S.v2)
-          );
+          const tWall = Math.min(timeToWall(W * 0.22, rA, S.v1), timeToWall(W * 0.78, rB, S.v2));
           const closing = (S.v1 - S.v2) * 30;
-          const tHit =
-            closing > 0 ? Math.max(0, (0.56 * W - (rA + rB)) / closing) : Infinity;
+          const tHit = closing > 0 ? Math.max(0, (0.56 * W - (rA + rB)) / closing) : Infinity;
           const afterHit = tHit + 0.15;
           let T = Math.min(afterHit, tWall - 0.05);
           if (!isFinite(T)) T = isFinite(afterHit) ? afterHit : 1;
@@ -1733,10 +1829,30 @@ Sims.register(
         { id: 'science', label: 'Orbital elements' }
       ],
       presets: [
-        { label: 'Circular LEO', apply: (s) => { s.v0 = 47; } },
-        { label: 'Transfer ellipse', apply: (s) => { s.v0 = 66; } },
-        { label: 'High-energy escape', apply: (s) => { s.v0 = 100; } },
-        { label: 'Re-entry (grazing)', apply: (s) => { s.v0 = 38; } }
+        {
+          label: 'Circular LEO',
+          apply: (s) => {
+            s.v0 = 47;
+          }
+        },
+        {
+          label: 'Transfer ellipse',
+          apply: (s) => {
+            s.v0 = 66;
+          }
+        },
+        {
+          label: 'High-energy escape',
+          apply: (s) => {
+            s.v0 = 100;
+          }
+        },
+        {
+          label: 'Re-entry (grazing)',
+          apply: (s) => {
+            s.v0 = 38;
+          }
+        }
       ],
       graphs: [
         {
@@ -1816,12 +1932,29 @@ Sims.register(
         }
 
         /* --- controls --- */
-        const sV = api.SU.slider(api.panel, 'Launch speed', 30, 120, 1, 66, (v) => {
-          state.v0 = v;
-          reset();
-          sync();
-        }, (v) => v + ' px/s');
-        api.SU.btn(api.panel, 'Relaunch', () => { reset(); sync(); }, true);
+        const sV = api.SU.slider(
+          api.panel,
+          'Launch speed',
+          30,
+          120,
+          1,
+          66,
+          (v) => {
+            state.v0 = v;
+            reset();
+            sync();
+          },
+          (v) => v + ' px/s'
+        );
+        api.SU.btn(
+          api.panel,
+          'Relaunch',
+          () => {
+            reset();
+            sync();
+          },
+          true
+        );
 
         /* --- measurements --- */
         const rSpeed = api.SU.readout(api.readouts, 'Speed', '—');
@@ -1863,7 +1996,12 @@ Sims.register(
           };
           state.stars = [];
           for (let i = 0; i < 110; i++) {
-            state.stars.push({ x: rnd() * W, y: rnd() * H, r: 0.4 + rnd() * 1.1, a: 0.25 + rnd() * 0.6 });
+            state.stars.push({
+              x: rnd() * W,
+              y: rnd() * H,
+              r: 0.4 + rnd() * 1.1,
+              a: 0.25 + rnd() * 0.6
+            });
           }
           return state.stars;
         }
@@ -1995,7 +2133,11 @@ Sims.register(
           g.fillStyle = 'rgba(154,168,195,0.8)';
           g.fillText('PHYSIX ORBITAL BENCH', 14, 20);
           g.fillStyle = 'rgba(232,237,247,0.6)';
-          g.fillText('μ = ' + GM.toLocaleString('en-US') + ' px³/s² · ideal two-body, no drag', 14, 34);
+          g.fillText(
+            'μ = ' + GM.toLocaleString('en-US') + ' px³/s² · ideal two-body, no drag',
+            14,
+            34
+          );
           if (state.dead > 0) {
             g.fillStyle = '#fbbf24';
             g.font = '12px "DM Mono", monospace';
@@ -2181,7 +2323,9 @@ Sims.register(
               ' px/s; you launched at ' +
               ctx.v0 +
               ' px/s, so the free-fall path is ' +
-              (ctx.v0 >= circ ? 'wider than the launch circle — r grows' : 'tighter than the launch circle — r shrinks') +
+              (ctx.v0 >= circ
+                ? 'wider than the launch circle — r grows'
+                : 'tighter than the launch circle — r shrinks') +
               '. The radius recorded at ' +
               TARGET.toFixed(1) +
               ' s is a real sample from the integrator, not a formula.'

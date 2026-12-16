@@ -14,14 +14,16 @@
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 
-const BASE = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'http://localhost:4191';
+const BASE =
+  process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'http://localhost:4191';
 const onlyArg = process.argv.find((a) => a.startsWith('--only='));
 const only = onlyArg ? new Set(onlyArg.slice(7).split(',').filter(Boolean)) : null;
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-const IGNORE = /favicon|_vercel|netlify|googletagmanager|gtag|adsbygoogle|Failed to load resource|Transition was skipped|New ViewTransition started|ERR_INTERNET_DISCONNECTED|WebGL: CONTEXT_LOST|THREE\.WebGLRenderer/i;
+const IGNORE =
+  /favicon|_vercel|netlify|googletagmanager|gtag|adsbygoogle|Failed to load resource|Transition was skipped|New ViewTransition started|ERR_INTERNET_DISCONNECTED|WebGL: CONTEXT_LOST|THREE\.WebGLRenderer/i;
 
 const browser = await chromium.launch({
   channel: 'chrome',
@@ -41,7 +43,8 @@ async function scanText(sim, where) {
       const el = document.querySelector(sel);
       if (!el) continue;
       const t = el.innerText || '';
-      if (/(NaN|undefined|Infinity)/.test(t)) out.push(el.className + ' → ' + t.slice(0, 160).replace(/\s+/g, ' '));
+      if (/(NaN|undefined|Infinity)/.test(t))
+        out.push(el.className + ' → ' + t.slice(0, 160).replace(/\s+/g, ' '));
     }
     return out;
   });
@@ -71,7 +74,8 @@ function probeProblems(p, atMount) {
          `null` means the bench has no reading yet (period not measured, no
          transmitted angle under TIR, …). Only `undefined` indicates a field
          the probe forgot to supply. */
-      if (!atMount && !['state', 'calls', 'paused'].includes(k) && missing(v)) out.push(k + ' is undefined');
+      if (!atMount && !['state', 'calls', 'paused'].includes(k) && missing(v))
+        out.push(k + ' is undefined');
       continue;
     }
     if (bad(v)) out.push(k + ' = ' + v);
@@ -102,7 +106,8 @@ page.on('pageerror', (e) => {
   if (!IGNORE.test(m)) errs.push('pageerror: ' + m.split('\n')[0].slice(0, 180));
 });
 page.on('console', (m) => {
-  if (m.type() === 'error' && !IGNORE.test(m.text())) errs.push('console: ' + m.text().slice(0, 180));
+  if (m.type() === 'error' && !IGNORE.test(m.text()))
+    errs.push('console: ' + m.text().slice(0, 180));
 });
 
 console.log('Auditing ' + targets.length + ' simulations on ' + BASE + '\n');
@@ -121,7 +126,8 @@ for (const sim of targets) {
     const p1 = await probeOnce();
     /* nulls at mount are legitimate for measurements that need a run first
        (period, gap, photon energy, …) — they are re-checked after running */
-    if (sim !== 'workstation-demo') probeProblems(p1, true).forEach((d) => note(sim, 'probe:mount', d));
+    if (sim !== 'workstation-demo')
+      probeProblems(p1, true).forEach((d) => note(sim, 'probe:mount', d));
 
     /* graph data: live timers may still be filling; only flag if EMPTY after mounts */
     const graphCount = await page.locator('.ws-graphs .pgraph canvas').count();
@@ -176,7 +182,9 @@ for (const sim of targets) {
 
     /* transport: pause → step → play → reset */
     const playBtn = page.locator('.ws-transport .ws-tplay');
-    const paused0 = await page.evaluate(() => (window.__tcProbe ? window.__tcProbe().paused : null));
+    const paused0 = await page.evaluate(() =>
+      window.__tcProbe ? window.__tcProbe().paused : null
+    );
     if (paused0 === false) await playBtn.click();
     const stepBtn = page.locator('.ws-transport .ws-tbtn', { hasText: '⏭' });
     if (await stepBtn.count()) {
@@ -200,7 +208,11 @@ for (const sim of targets) {
       const c1 = p1.calls,
         c2 = p2.calls;
       if (typeof c1 === 'number' && typeof c2 === 'number' && !(c2 > c1) && p2.paused !== true) {
-        note(sim, 'probe:run', 'pump did not advance while playing (calls ' + c1 + ' → ' + c2 + ')');
+        note(
+          sim,
+          'probe:run',
+          'pump did not advance while playing (calls ' + c1 + ' → ' + c2 + ')'
+        );
       }
     }
 
@@ -220,15 +232,26 @@ for (const sim of targets) {
           verdict = 0,
           errText = '';
         for (let w = 0; w < 24; w++) {
-          outVisible = await page.locator('.predict-out').isVisible().catch(() => false);
+          outVisible = await page
+            .locator('.predict-out')
+            .isVisible()
+            .catch(() => false);
           verdict = await page.locator('.predict-verdict').count();
-          errText = await page.locator('.predict-err').innerText().catch(() => '');
-          if (outVisible || verdict > 0 || /Not enough|Let the simulation continue/.test(errText)) break;
+          errText = await page
+            .locator('.predict-err')
+            .innerText()
+            .catch(() => '');
+          if (outVisible || verdict > 0 || /Not enough|Let the simulation continue/.test(errText))
+            break;
           await page.waitForTimeout(500);
         }
         const okMsg = /Not enough|Let the simulation continue/.test(errText);
         if (!outVisible && !okMsg && verdict === 0) {
-          note(sim, 'por', 'lock-in neither revealed nor explained: ' + (errText || '(no message)').slice(0, 160));
+          note(
+            sim,
+            'por',
+            'lock-in neither revealed nor explained: ' + (errText || '(no message)').slice(0, 160)
+          );
         }
         await scanText(sim, 'por');
       } else {

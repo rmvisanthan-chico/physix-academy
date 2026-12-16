@@ -18,3 +18,26 @@ assets/
 blog/
 README.md
 SEO-REPORT.md
+
+# Generated bench pages (built by each bench's build.mjs) - formatting them
+# would diverge from the generator output.
+ripple/
+spring-damper/
+circuit/
+lens-bench/
+pendulum-bench/
+projectile-cannon/
+display-case/
+anatomy-sims/
+
+# Hand-tuned top-level pages, same rationale as index.html above.
+ai-physics-tutor.html
+alternatives.html
+author.html
+case-study-offline-ai-tutor.html
+faq.html
+free-physics-learning.html
+ncert-physics-class-9-12.html
+physics-formulas-calculators.html
+physics-learning-research.html
+physics-simulations.html

@@ -69,10 +69,34 @@ Sims.register(
         { id: 'science', label: 'Analysis' }
       ],
       presets: [
-        { label: 'Default cycle', apply: (s) => { s.th = 400; s.tc = 40; } },
-        { label: 'Wider span', apply: (s) => { s.th = 500; s.tc = 20; } },
-        { label: 'Narrow span', apply: (s) => { s.th = 200; s.tc = 30; } },
-        { label: 'Warm sink', apply: (s) => { s.th = 300; s.tc = 40; } }
+        {
+          label: 'Default cycle',
+          apply: (s) => {
+            s.th = 400;
+            s.tc = 40;
+          }
+        },
+        {
+          label: 'Wider span',
+          apply: (s) => {
+            s.th = 500;
+            s.tc = 20;
+          }
+        },
+        {
+          label: 'Narrow span',
+          apply: (s) => {
+            s.th = 200;
+            s.tc = 30;
+          }
+        },
+        {
+          label: 'Warm sink',
+          apply: (s) => {
+            s.th = 300;
+            s.tc = 40;
+          }
+        }
       ],
       graphs: [
         {
@@ -105,32 +129,16 @@ Sims.register(
         S.tc = 40; /* °C — cold reservoir */
         S.t = 0;
 
-        const sTH = api.SU.slider(
-          api.panel,
-          'Hot Th (°C)',
-          150,
-          500,
-          10,
-          400,
-          (v) => {
-            S.th = v;
-            rebuild();
-            if (S.onParam) S.onParam();
-          }
-        );
-        const sTC = api.SU.slider(
-          api.panel,
-          'Cold Tc (°C)',
-          20,
-          100,
-          5,
-          40,
-          (v) => {
-            S.tc = v;
-            rebuild();
-            if (S.onParam) S.onParam();
-          }
-        );
+        const sTH = api.SU.slider(api.panel, 'Hot Th (°C)', 150, 500, 10, 400, (v) => {
+          S.th = v;
+          rebuild();
+          if (S.onParam) S.onParam();
+        });
+        const sTC = api.SU.slider(api.panel, 'Cold Tc (°C)', 20, 100, 5, 40, (v) => {
+          S.tc = v;
+          rebuild();
+          if (S.onParam) S.onParam();
+        });
 
         /* ---- readouts ---- */
         const rEff = api.SU.readout(api.readouts, 'Carnot η', '—');
@@ -165,11 +173,19 @@ Sims.register(
           S.data = data;
           const { vmax, sx, sy } = box(data);
           S.legs = [
-            { c: '#ff7a7a', name: 'isothermal expansion', pts: sampleLeg(V1, V2, (t) => data.press(t, data.th)) },
+            {
+              c: '#ff7a7a',
+              name: 'isothermal expansion',
+              pts: sampleLeg(V1, V2, (t) => data.press(t, data.th))
+            },
             {
               c: '#ffc043',
               name: 'adiabatic expansion',
-              pts: sampleLeg(V2, V2 * data.r, (V) => data.press(V2, data.th) * Math.pow(V2 / V, GAMMA))
+              pts: sampleLeg(
+                V2,
+                V2 * data.r,
+                (V) => data.press(V2, data.th) * Math.pow(V2 / V, GAMMA)
+              )
             },
             {
               c: '#3ee0a4',
@@ -179,7 +195,11 @@ Sims.register(
             {
               c: '#31d7f0',
               name: 'adiabatic compression',
-              pts: sampleLeg(V1 * data.r, V1, (V) => data.press(V1 * data.r, data.tc) * Math.pow((V1 * data.r) / V, GAMMA))
+              pts: sampleLeg(
+                V1 * data.r,
+                V1,
+                (V) => data.press(V1 * data.r, data.tc) * Math.pow((V1 * data.r) / V, GAMMA)
+              )
             }
           ];
           /* the P–V loop as recorded data — 40 points per leg */
@@ -194,7 +214,7 @@ Sims.register(
           for (let t = 150; t <= 500; t += 10) {
             const th = t + 273.15,
               tc = Math.min(S.tc + 273.15, th - 5);
-            Gw.push({ th, W: nR * (th - tc) * Math.log(V2 / V1) / 1000 });
+            Gw.push({ th, W: (nR * (th - tc) * Math.log(V2 / V1)) / 1000 });
           }
           sync(data);
         }
@@ -233,7 +253,9 @@ Sims.register(
           g.fillStyle = 'rgba(34,211,238,.18)';
           g.beginPath();
           S.legs.forEach((L, i) =>
-            L.pts.forEach((pt, j) => (i || j ? g.lineTo(sx(pt[0]), sy(pt[1])) : g.moveTo(sx(pt[0]), sy(pt[1]))))
+            L.pts.forEach((pt, j) =>
+              i || j ? g.lineTo(sx(pt[0]), sy(pt[1])) : g.moveTo(sx(pt[0]), sy(pt[1]))
+            )
           );
           g.closePath();
           g.fill();
@@ -241,7 +263,9 @@ Sims.register(
           S.legs.forEach((L) => {
             g.strokeStyle = L.c;
             g.beginPath();
-            L.pts.forEach((pt, j) => (j ? g.lineTo(sx(pt[0]), sy(pt[1])) : g.moveTo(sx(pt[0]), sy(pt[1]))));
+            L.pts.forEach((pt, j) =>
+              j ? g.lineTo(sx(pt[0]), sy(pt[1])) : g.moveTo(sx(pt[0]), sy(pt[1]))
+            );
             g.stroke();
           });
           /* corner states */
@@ -304,8 +328,16 @@ Sims.register(
           g.textAlign = 'center';
           const { th, tc, r, p1, Qin, Qout, Wk, eff } = S.data;
           g.fillText('η = 1 − Tc/Th  ·  W = Qin − Qout', W / 2, H * 0.35);
-          g.fillText(`Qin = nR·Th·ln(V₂/V₁) = ${Qin.toFixed(1)} J · Qout = ${Qout.toFixed(1)} J`, W / 2, H * 0.35 + 30);
-          g.fillText(`W = ${Wk.toFixed(1)} J = ${(Wk / 1000).toFixed(1)} kJ · η = ${(eff * 100).toFixed(1)}%`, W / 2, H * 0.35 + 60);
+          g.fillText(
+            `Qin = nR·Th·ln(V₂/V₁) = ${Qin.toFixed(1)} J · Qout = ${Qout.toFixed(1)} J`,
+            W / 2,
+            H * 0.35 + 30
+          );
+          g.fillText(
+            `W = ${Wk.toFixed(1)} J = ${(Wk / 1000).toFixed(1)} kJ · η = ${(eff * 100).toFixed(1)}%`,
+            W / 2,
+            H * 0.35 + 60
+          );
           g.textAlign = 'left';
           api.pxLabel(g, 20, 22, 'Qin = nRTₕ·ln(V₂/V₁)  ·  η = 1−Tc/Th', 'rgba(232,237,247,0.8)');
         }
@@ -372,7 +404,13 @@ Sims.register(
             };
           },
           question() {
-            return 'Predict first: what is the work per cycle (kJ) at Th = ' + S.th + '°C and Tc = ' + S.tc + '°C?';
+            return (
+              'Predict first: what is the work per cycle (kJ) at Th = ' +
+              S.th +
+              '°C and Tc = ' +
+              S.tc +
+              '°C?'
+            );
           },
           observe() {
             const hit = api.graphs[1].valueAt('W', S.th + 273.15);
@@ -382,7 +420,7 @@ Sims.register(
             return (
               'The loop is the Carnot cycle: the isothermal legs follow pV = nRT and the adiabatic legs follow ' +
               'pV^γ = const. The shaded area between the legs is the work — here W = nR·(Th−Tc)·ln(V₂/V₁) = ' +
-              332.56 * (ctx.th - ctx.tc) * Math.log(3) / 1000 +
+              (332.56 * (ctx.th - ctx.tc) * Math.log(3)) / 1000 +
               ' kJ at Th = ' +
               ctx.th +
               ' K, Tc = ' +
@@ -428,10 +466,30 @@ Sims.register(
         { id: 'science', label: 'Kinetic analysis' }
       ],
       presets: [
-        { label: 'Room temperature', apply: (s) => { s.T = 300; } },
-        { label: 'Hot gas', apply: (s) => { s.T = 400; } },
-        { label: 'Very hot', apply: (s) => { s.T = 500; } },
-        { label: 'Boiling', apply: (s) => { s.T = 600; } }
+        {
+          label: 'Room temperature',
+          apply: (s) => {
+            s.T = 300;
+          }
+        },
+        {
+          label: 'Hot gas',
+          apply: (s) => {
+            s.T = 400;
+          }
+        },
+        {
+          label: 'Very hot',
+          apply: (s) => {
+            s.T = 500;
+          }
+        },
+        {
+          label: 'Boiling',
+          apply: (s) => {
+            s.T = 600;
+          }
+        }
       ],
       graphs: [
         {
@@ -546,7 +604,12 @@ Sims.register(
           rebuild();
           /* restart the particle cloud from scratch */
           for (let i = 0; i < n; i++)
-            pts[i] = { x: Math.random() * W, y: Math.random() * H, vx: (Math.random() - 0.5) * 2, vy: (Math.random() - 0.5) * 2 };
+            pts[i] = {
+              x: Math.random() * W,
+              y: Math.random() * H,
+              vx: (Math.random() - 0.5) * 2,
+              vy: (Math.random() - 0.5) * 2
+            };
           S.time = 0;
         }
 
@@ -575,7 +638,13 @@ Sims.register(
             g.arc(p.x, p.y, 3, 0, 7);
             g.fill();
           });
-          api.pxLabel(g, 12, 18, 'Heat → molecules move faster → collisions rise', 'rgba(232,237,247,0.7)');
+          api.pxLabel(
+            g,
+            12,
+            18,
+            'Heat → molecules move faster → collisions rise',
+            'rgba(232,237,247,0.7)'
+          );
         }
 
         function drawScience() {
@@ -597,9 +666,19 @@ Sims.register(
           g.font = '12px "DM Mono", monospace';
           g.textAlign = 'center';
           g.fillText('v_rms = √(3RT/M)  with  M = 0.032 kg/mol', W / 2, H * 0.35);
-          g.fillText(`At T = ${S.T} K: v_rms = ${Math.sqrt((3 * 8.314 * S.T) / 0.032).toFixed(0)} m/s · P = ${Math.sqrt(S.T / 300) * 1.2} bar`, W / 2, H * 0.35 + 30);
+          g.fillText(
+            `At T = ${S.T} K: v_rms = ${Math.sqrt((3 * 8.314 * S.T) / 0.032).toFixed(0)} m/s · P = ${Math.sqrt(S.T / 300) * 1.2} bar`,
+            W / 2,
+            H * 0.35 + 30
+          );
           g.textAlign = 'left';
-          api.pxLabel(g, 20, 22, 'T ∝ ⟨½mv²⟩  ·  √T gives the speed  ·  Nₐ·k = R', 'rgba(232,237,247,0.8)');
+          api.pxLabel(
+            g,
+            20,
+            22,
+            'T ∝ ⟨½mv²⟩  ·  √T gives the speed  ·  Nₐ·k = R',
+            'rgba(232,237,247,0.8)'
+          );
         }
 
         /* ---- per-frame pump ---- */
@@ -717,10 +796,30 @@ Sims.register(
         { id: 'science', label: 'Level analysis' }
       ],
       presets: [
-        { label: 'Ground state', apply: (s) => { s.n = 1; } },
-        { label: 'First excited', apply: (s) => { s.n = 2; } },
-        { label: 'Second excited', apply: (s) => { s.n = 3; } },
-        { label: 'High orbit', apply: (s) => { s.n = 4; } }
+        {
+          label: 'Ground state',
+          apply: (s) => {
+            s.n = 1;
+          }
+        },
+        {
+          label: 'First excited',
+          apply: (s) => {
+            s.n = 2;
+          }
+        },
+        {
+          label: 'Second excited',
+          apply: (s) => {
+            s.n = 3;
+          }
+        },
+        {
+          label: 'High orbit',
+          apply: (s) => {
+            s.n = 4;
+          }
+        }
       ],
       graphs: [
         {
@@ -872,7 +971,11 @@ Sims.register(
           g.font = '12px "DM Mono", monospace';
           g.textAlign = 'center';
           g.fillText('n = 1: r = 0.53 Å, E = −13.6 eV', W / 2, H * 0.35);
-          g.fillText('n = 2: r = 2.12 Å, E = −3.40 eV  ·  Lyman-α = 121.6 nm', W / 2, H * 0.35 + 30);
+          g.fillText(
+            'n = 2: r = 2.12 Å, E = −3.40 eV  ·  Lyman-α = 121.6 nm',
+            W / 2,
+            H * 0.35 + 30
+          );
           g.fillText('n = 3: r = 4.77 Å, E = −1.51 eV', W / 2, H * 0.35 + 60);
           g.fillText('n = 4: r = 8.48 Å, E = −0.85 eV', W / 2, H * 0.35 + 90);
           g.textAlign = 'left';

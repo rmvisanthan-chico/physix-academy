@@ -146,14 +146,32 @@ Sims.register(
 
         /* ---- controls (slider order q1, q2) ---- */
         const qFmt = (v) => (v > 0 ? '+' : '') + v;
-        const sQ1 = api.SU.slider(api.panel, 'Left charge q₁', -4, 4, 1, 2, (v) => {
-          S.q1 = v;
-          retrace();
-        }, qFmt);
-        const sQ2 = api.SU.slider(api.panel, 'Right charge q₂', -4, 4, 1, -2, (v) => {
-          S.q2 = v;
-          retrace();
-        }, qFmt);
+        const sQ1 = api.SU.slider(
+          api.panel,
+          'Left charge q₁',
+          -4,
+          4,
+          1,
+          2,
+          (v) => {
+            S.q1 = v;
+            retrace();
+          },
+          qFmt
+        );
+        const sQ2 = api.SU.slider(
+          api.panel,
+          'Right charge q₂',
+          -4,
+          4,
+          1,
+          -2,
+          (v) => {
+            S.q2 = v;
+            retrace();
+          },
+          qFmt
+        );
 
         /* ---- readouts ---- */
         const rE = api.SU.readout(api.readouts, '|E| at cursor', '—');
@@ -330,8 +348,20 @@ Sims.register(
           g.stroke();
           api.pxLabel(g, W / 2 + 10, H / 2 - 10, 'midpoint', '#fbbf24');
           drawCharges();
-          api.pxLabel(g, 20, 22, 'E = Σ k·q / r²  — fields superpose at every point', 'rgba(232,237,247,0.8)');
-          api.pxLabel(g, 20, 40, 'arrows: direction exact · brightness ∝ |E|', 'rgba(107,122,153,0.9)');
+          api.pxLabel(
+            g,
+            20,
+            22,
+            'E = Σ k·q / r²  — fields superpose at every point',
+            'rgba(232,237,247,0.8)'
+          );
+          api.pxLabel(
+            g,
+            20,
+            40,
+            'arrows: direction exact · brightness ∝ |E|',
+            'rgba(107,122,153,0.9)'
+          );
         }
 
         retrace();
@@ -514,12 +544,30 @@ Sims.register(
         S.emfTrace = [];
 
         /* ---- controls (slider order: velocity, turns) — live, like the original ---- */
-        const sV = api.SU.slider(api.panel, 'Magnet velocity', -160, 160, 5, 70, (v) => {
-          S.vs = v;
-        }, (v) => v + ' px/s');
-        const sN = api.SU.slider(api.panel, 'Coil turns N', 1, 20, 1, 8, (v) => {
-          S.n = v;
-        }, (v) => v.toFixed(0));
+        const sV = api.SU.slider(
+          api.panel,
+          'Magnet velocity',
+          -160,
+          160,
+          5,
+          70,
+          (v) => {
+            S.vs = v;
+          },
+          (v) => v + ' px/s'
+        );
+        const sN = api.SU.slider(
+          api.panel,
+          'Coil turns N',
+          1,
+          20,
+          1,
+          8,
+          (v) => {
+            S.n = v;
+          },
+          (v) => v.toFixed(0)
+        );
 
         /* ---- readouts ---- */
         const rPhi = api.SU.readout(api.readouts, 'Flux Φ', '—');
@@ -640,7 +688,13 @@ Sims.register(
           }
           /* live wire to readouts */
           api.pxLabel(g, 20, 22, 'PHYSIX GENERATOR RIG', 'rgba(232,237,247,0.7)');
-          api.pxLabel(g, W - 220, 22, 'N = ' + S.n + ' turns · v = ' + S.vs + ' px/s', 'rgba(34,211,238,0.9)');
+          api.pxLabel(
+            g,
+            W - 220,
+            22,
+            'N = ' + S.n + ' turns · v = ' + S.vs + ' px/s',
+            'rgba(34,211,238,0.9)'
+          );
         }
 
         function drawScience() {
@@ -690,7 +744,13 @@ Sims.register(
           g.fillStyle = '#6b7a99';
           g.font = '10px "DM Mono", monospace';
           g.fillText('EMF(t)', gx0, H - 8);
-          api.pxLabel(g, 20, 22, 'ε = −N·dΦ/dt  with  Φ(x) = 9000/(d²+900)·sign', 'rgba(232,237,247,0.8)');
+          api.pxLabel(
+            g,
+            20,
+            22,
+            'ε = −N·dΦ/dt  with  Φ(x) = 9000/(d²+900)·sign',
+            'rgba(232,237,247,0.8)'
+          );
           api.pxLabel(
             g,
             W - 260,
@@ -784,7 +844,9 @@ Sims.register(
           },
           targetTime: () => TARGET,
           question() {
-            return 'Predict first: what flux Φ does the coil see at t = ' + TARGET.toFixed(1) + ' s?';
+            return (
+              'Predict first: what flux Φ does the coil see at t = ' + TARGET.toFixed(1) + ' s?'
+            );
           },
           observe() {
             const hit = api.graphs[0].valueAt('phi', TARGET);
@@ -945,20 +1007,47 @@ Sims.register(
         }
 
         /* ---- controls (slider order: f, u, height) ---- */
-        const sF = api.SU.slider(api.panel, 'Focal length f (px)', 50, 150, 5, 90, (v) => {
-          S.f = v;
-          sweep();
-          if (S.onParam) S.onParam();
-          sync();
-        }, (v) => v + ' px');
-        const sU = api.SU.slider(api.panel, 'Object distance (px)', 30, 300, 5, 180, (v) => {
-          S.u = v;
-          sync();
-        }, (v) => v + ' px');
-        const sOH = api.SU.slider(api.panel, 'Object height (px)', 20, 70, 5, 45, (v) => {
-          S.oh = v;
-          sync();
-        }, (v) => v + ' px');
+        const sF = api.SU.slider(
+          api.panel,
+          'Focal length f (px)',
+          50,
+          150,
+          5,
+          90,
+          (v) => {
+            S.f = v;
+            sweep();
+            if (S.onParam) S.onParam();
+            sync();
+          },
+          (v) => v + ' px'
+        );
+        const sU = api.SU.slider(
+          api.panel,
+          'Object distance (px)',
+          30,
+          300,
+          5,
+          180,
+          (v) => {
+            S.u = v;
+            sync();
+          },
+          (v) => v + ' px'
+        );
+        const sOH = api.SU.slider(
+          api.panel,
+          'Object height (px)',
+          20,
+          70,
+          5,
+          45,
+          (v) => {
+            S.oh = v;
+            sync();
+          },
+          (v) => v + ' px'
+        );
 
         /* ---- readouts ---- */
         const rV = api.SU.readout(api.readouts, 'Image distance', '—');
@@ -968,7 +1057,11 @@ Sims.register(
         function sync() {
           const { di, m } = model();
           rV.set(
-            (di > 0 ? '+' : '') + di.toFixed(0) + ' px (' + (di > 0 ? 'behind lens' : 'same side') + ')'
+            (di > 0 ? '+' : '') +
+              di.toFixed(0) +
+              ' px (' +
+              (di > 0 ? 'behind lens' : 'same side') +
+              ')'
           );
           rM.set(m.toFixed(2));
           rNat.set(di > 0 ? 'Real · inverted' : 'Virtual · upright');
@@ -1211,7 +1304,11 @@ Sims.register(
             return { f: S.f, paramsText: 'f = ' + S.f + ' px' };
           },
           question() {
-            return 'Predict first: with f = ' + S.f + ' px, where does the image of an object at u = 240 px form? (v, px)';
+            return (
+              'Predict first: with f = ' +
+              S.f +
+              ' px, where does the image of an object at u = 240 px form? (v, px)'
+            );
           },
           observe() {
             const hit = api.graphs[0].valueAt('v', 240);
@@ -1226,7 +1323,13 @@ Sims.register(
               ' − 1/240) ≈ ' +
               v.toFixed(0) +
               ' px' +
-              (v > 0 ? ' behind the lens — a REAL, inverted image (m = −v/u = ' + m.toFixed(2) + '), which is how a projector or camera sensor forms its picture.' : ' on the object side — a VIRTUAL, upright image (m = ' + m.toFixed(2) + '), which is how a magnifier works.')
+              (v > 0
+                ? ' behind the lens — a REAL, inverted image (m = −v/u = ' +
+                  m.toFixed(2) +
+                  '), which is how a projector or camera sensor forms its picture.'
+                : ' on the object side — a VIRTUAL, upright image (m = ' +
+                  m.toFixed(2) +
+                  '), which is how a magnifier works.')
             );
           },
           onLock() {

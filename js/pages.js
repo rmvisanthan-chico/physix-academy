@@ -200,7 +200,11 @@ export async function viewSimsPage(id) {
     .sort((a, b) => a.title.localeCompare(b.title));
   /* Standalone pages under /html5-sims/. These are whole documents rather
        than Sims.register() modules, so they open as normal navigations. */
-  try { await import('./sims3d-pages.js'); } catch (e) { /* 3D set optional */ }
+  try {
+    await import('./sims3d-pages.js');
+  } catch (e) {
+    /* 3D set optional */
+  }
   const threeD = window.Sims3D || [];
   App.el.innerHTML = `
     <div class="wrap">

@@ -16,7 +16,7 @@ import { Sims } from './sims-a.js';
 import { Workstation } from './sim-ui.js';
 import { createPrediction } from './prediction.js';
 
-'use strict';
+('use strict');
 
 const G = 9.8;
 
@@ -41,9 +41,30 @@ Sims.register(
         { id: 'science', label: 'Scientific' }
       ],
       presets: [
-        { label: 'Smooth dyno', apply: (s) => { s.F = 24; s.mu = 0.02; s.m = 6; } },
-        { label: 'Loaded track', apply: (s) => { s.F = 24; s.mu = 0.02; s.m = 14; } },
-        { label: 'Rough surface', apply: (s) => { s.F = 24; s.mu = 0.25; s.m = 6; } }
+        {
+          label: 'Smooth dyno',
+          apply: (s) => {
+            s.F = 24;
+            s.mu = 0.02;
+            s.m = 6;
+          }
+        },
+        {
+          label: 'Loaded track',
+          apply: (s) => {
+            s.F = 24;
+            s.mu = 0.02;
+            s.m = 14;
+          }
+        },
+        {
+          label: 'Rough surface',
+          apply: (s) => {
+            s.F = 24;
+            s.mu = 0.25;
+            s.m = 6;
+          }
+        }
       ],
       graphs: [
         {
@@ -105,9 +126,36 @@ Sims.register(
         }
 
         /* --- controls --- */
-        const sF = api.SU.slider(api.panel, 'Push force F', 0, 60, 1, 24, (v) => (state.F = v), (v) => v + ' N');
-        const sMu = api.SU.slider(api.panel, 'Friction μ', 0, 0.5, 0.01, 0.02, (v) => (state.mu = v), (v) => v.toFixed(2));
-        const sM = api.SU.slider(api.panel, 'Cart mass m', 2, 20, 1, 6, (v) => (state.m = v), (v) => v + ' kg');
+        const sF = api.SU.slider(
+          api.panel,
+          'Push force F',
+          0,
+          60,
+          1,
+          24,
+          (v) => (state.F = v),
+          (v) => v + ' N'
+        );
+        const sMu = api.SU.slider(
+          api.panel,
+          'Friction μ',
+          0,
+          0.5,
+          0.01,
+          0.02,
+          (v) => (state.mu = v),
+          (v) => v.toFixed(2)
+        );
+        const sM = api.SU.slider(
+          api.panel,
+          'Cart mass m',
+          2,
+          20,
+          1,
+          6,
+          (v) => (state.m = v),
+          (v) => v + ' kg'
+        );
         api.SU.btn(api.panel, 'Reset run', () => reset(), true);
 
         /* --- readouts --- */
@@ -277,12 +325,30 @@ Sims.register(
           api.pxLabel(g, cx + bw / 2 + F * s + 8, cy - 10, 'F = ' + F.toFixed(0) + ' N', '#22d3ee');
           if (Ff > 0.01) {
             api.pxArrow(g, cx - bw / 2, cy, -Ff * s, 0, '#fbbf24', 4);
-            api.pxLabel(g, cx - bw / 2 - Ff * s - 8, cy + 16, 'Ff = ' + Ff.toFixed(1) + ' N', '#fbbf24');
+            api.pxLabel(
+              g,
+              cx - bw / 2 - Ff * s - 8,
+              cy + 16,
+              'Ff = ' + Ff.toFixed(1) + ' N',
+              '#fbbf24'
+            );
           }
           api.pxArrow(g, cx, cy + bh / 2, 0, N * s * 0.6, 'rgba(232,237,247,0.8)', 3);
-          api.pxLabel(g, cx + 10, cy + bh / 2 + N * s * 0.6 + 12, 'W = ' + N.toFixed(0) + ' N', 'rgba(232,237,247,0.8)');
+          api.pxLabel(
+            g,
+            cx + 10,
+            cy + bh / 2 + N * s * 0.6 + 12,
+            'W = ' + N.toFixed(0) + ' N',
+            'rgba(232,237,247,0.8)'
+          );
           api.pxArrow(g, cx, cy - bh / 2, 0, -N * s * 0.6, 'rgba(232,237,247,0.8)', 3);
-          api.pxLabel(g, cx + 10, cy - bh / 2 - N * s * 0.6 - 16, 'N = ' + N.toFixed(0) + ' N', 'rgba(232,237,247,0.8)');
+          api.pxLabel(
+            g,
+            cx + 10,
+            cy - bh / 2 - N * s * 0.6 - 16,
+            'N = ' + N.toFixed(0) + ' N',
+            'rgba(232,237,247,0.8)'
+          );
           /* net acceleration readout */
           api.pxLabel(
             g,

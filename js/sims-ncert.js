@@ -247,7 +247,13 @@ Sims.register(
           api.pxArrow(g, x1, y0 + 18, x0 - x1, 0, 'rgba(251,191,36,.8)', 2);
           api.pxLabel(g, x0, y0 - 26, 'out: d', 'rgba(34,211,238,0.9)');
           api.pxLabel(g, x1 - 40, y0 + 36, 'back: d', 'rgba(251,191,36,0.9)');
-          api.pxLabel(g, 20, 22, 't = 2d / v  —  the path is out and back', 'rgba(232,237,247,0.8)');
+          api.pxLabel(
+            g,
+            20,
+            22,
+            't = 2d / v  —  the path is out and back',
+            'rgba(232,237,247,0.8)'
+          );
           api.pxLabel(
             g,
             20,
@@ -266,7 +272,10 @@ Sims.register(
             g,
             20,
             H - 30,
-            't = ' + tt.toFixed(3) + ' s → ' + (tt >= 0.1 ? '✅ distinct echo' : '❌ reverberation'),
+            't = ' +
+              tt.toFixed(3) +
+              ' s → ' +
+              (tt >= 0.1 ? '✅ distinct echo' : '❌ reverberation'),
             tt >= 0.1 ? 'rgba(52,211,153,0.95)' : 'rgba(248,113,113,0.95)'
           );
         }
@@ -342,7 +351,11 @@ Sims.register(
             };
           },
           question() {
-            return 'Predict first: how long after the clap does the echo return from a wall ' + S.d + ' m away?';
+            return (
+              'Predict first: how long after the clap does the echo return from a wall ' +
+              S.d +
+              ' m away?'
+            );
           },
           observe() {
             const hit = api.graphs[0].valueAt('rt', S.d);
@@ -395,7 +408,7 @@ Sims.register(
     Workstation.mount(frame, {
       id: 'ncert10-mirror',
       title: 'Spherical Mirror Bench',
-      desc: 'Every curved mirror in the world — a satellite dish, a shaving mirror, a dentist\'s mirror, a telescope\'s primary — is this one bench. One equation decides everything: 1/f = 1/v + 1/u. Change the sign of f and the whole nature of the image flips: concave mirrors make real inverted images in front of the glass, convex mirrors make virtual erect images behind it.',
+      desc: "Every curved mirror in the world — a satellite dish, a shaving mirror, a dentist's mirror, a telescope's primary — is this one bench. One equation decides everything: 1/f = 1/v + 1/u. Change the sign of f and the whole nature of the image flips: concave mirrors make real inverted images in front of the glass, convex mirrors make virtual erect images behind it.",
       icon: '🪞',
       topic: 'Light',
       level: 'Grade 10',
@@ -680,7 +693,13 @@ Sims.register(
             g,
             20,
             38,
-            'f = ' + f.toFixed(0) + ' cm · u = ' + u.toFixed(0) + ' cm · v = ' + (finite ? v.toFixed(1) : '∞') + ' cm',
+            'f = ' +
+              f.toFixed(0) +
+              ' cm · u = ' +
+              u.toFixed(0) +
+              ' cm · v = ' +
+              (finite ? v.toFixed(1) : '∞') +
+              ' cm',
             'rgba(232,237,247,0.85)'
           );
           api.pxLabel(
@@ -688,7 +707,12 @@ Sims.register(
             20,
             56,
             finite
-              ? 'm = ' + m.toFixed(2) + ' → ' + (v < 0 ? 'real, inverted (in front of the mirror)' : 'virtual, erect (behind the mirror)')
+              ? 'm = ' +
+                  m.toFixed(2) +
+                  ' → ' +
+                  (v < 0
+                    ? 'real, inverted (in front of the mirror)'
+                    : 'virtual, erect (behind the mirror)')
               : 'object at F → the image is formed at infinity',
             finite ? 'rgba(34,211,238,0.9)' : 'rgba(251,191,36,0.95)'
           );
@@ -746,8 +770,7 @@ Sims.register(
               f: (S.mode ? 1 : -1) * Math.abs(S.f),
               u: S.u,
               h: S.h,
-              paramsText:
-                (S.mode ? 'convex' : 'concave') + ' mirror, f = ' + Math.abs(S.f) + ' cm'
+              paramsText: (S.mode ? 'convex' : 'concave') + ' mirror, f = ' + Math.abs(S.f) + ' cm'
             };
           },
           question() {
@@ -1048,7 +1071,11 @@ Sims.register(
               g,
               20,
               38,
-              'P = ' + (p > 0 ? '+' : '') + p.toFixed(2) + ' D  →  f = 1/P = ' + (isFinite(f) ? f.toFixed(1) + ' cm' : '∞'),
+              'P = ' +
+                (p > 0 ? '+' : '') +
+                p.toFixed(2) +
+                ' D  →  f = 1/P = ' +
+                (isFinite(f) ? f.toFixed(1) + ' cm' : '∞'),
               'rgba(232,237,247,0.85)'
             );
             api.pxLabel(
@@ -1113,7 +1140,11 @@ Sims.register(
               mode: S.mode,
               p: S.p,
               paramsText:
-                (S.mode ? 'hypermetropia' : 'myopia') + ', lens power ' + (S.p > 0 ? '+' : '') + S.p.toFixed(2) + ' D'
+                (S.mode ? 'hypermetropia' : 'myopia') +
+                ', lens power ' +
+                (S.p > 0 ? '+' : '') +
+                S.p.toFixed(2) +
+                ' D'
             };
           },
           question() {
@@ -1141,9 +1172,9 @@ Sims.register(
                   'object is pushed back onto the retina. That is exactly the correction a myopic eye needs, and a ' +
                   '−2.00 D lens is what a −2.00 D prescription means.'
                 : ctx.p > 0
-                ? 'Positive power means a converging (convex) lens: it bends the rays together so the image of a near ' +
-                  'object is pulled forward onto the retina, which is the correction a hypermetropic eye needs.'
-                : 'With P = 0 there is no lens at all, so there is no focal length to quote.') +
+                  ? 'Positive power means a converging (convex) lens: it bends the rays together so the image of a near ' +
+                    'object is pulled forward onto the retina, which is the correction a hypermetropic eye needs.'
+                  : 'With P = 0 there is no lens at all, so there is no focal length to quote.') +
               ' The same number also orders the world: a stronger lens means a shorter focal length.'
             );
           },
@@ -1404,7 +1435,11 @@ Sims.register(
           );
           g.fillStyle = cur > 5 ? '#f87171' : '#34d399';
           g.font = '11px "DM Mono", monospace';
-          g.fillText(cur > 5 ? '⚠️ above 5 A — fit a higher-rated fuse' : '✅ 5 A fuse is enough', 24, H - 16);
+          g.fillText(
+            cur > 5 ? '⚠️ above 5 A — fit a higher-rated fuse' : '✅ 5 A fuse is enough',
+            24,
+            H - 16
+          );
         }
 
         rebuild();
@@ -1804,11 +1839,25 @@ Sims.register(
           g.fillText('vernier 0', toX(Lmm) - 22, H - 6);
           g.fillStyle = '#6b7a99';
           g.font = '11px "DM Mono", monospace';
-          g.fillText('Drag the blue object (or the jaw) to change L — the vernier 0 rides the measured face.', 12, 16);
+          g.fillText(
+            'Drag the blue object (or the jaw) to change L — the vernier 0 rides the measured face.',
+            12,
+            16
+          );
           g.fillStyle = '#e2e8f0';
           g.font = '12px "DM Mono", monospace';
           g.fillText(
-            'LC = ' + LC + ' mm · MSR ' + MSR + ' + VC ' + VC + '×' + LC + ' = ' + reading.toFixed(1) + ' mm',
+            'LC = ' +
+              LC +
+              ' mm · MSR ' +
+              MSR +
+              ' + VC ' +
+              VC +
+              '×' +
+              LC +
+              ' = ' +
+              reading.toFixed(1) +
+              ' mm',
             12,
             H - 42
           );
@@ -2029,11 +2078,20 @@ Sims.register(
         S.ang = 0;
 
         /* ---- controls (slider order: radius) ---- */
-        const sR = api.SU.slider(api.panel, 'Arm radius r (m)', 0.2, 0.9, 0.05, 0.8, (v) => {
-          S.r = v;
-          sync();
-          if (S.onParam) S.onParam();
-        }, (v) => v.toFixed(2) + ' m');
+        const sR = api.SU.slider(
+          api.panel,
+          'Arm radius r (m)',
+          0.2,
+          0.9,
+          0.05,
+          0.8,
+          (v) => {
+            S.r = v;
+            sync();
+            if (S.onParam) S.onParam();
+          },
+          (v) => v.toFixed(2) + ' m'
+        );
 
         /* ---- readouts ---- */
         const rI = api.SU.readout(api.readouts, 'I = r²', '—');
@@ -2119,10 +2177,21 @@ Sims.register(
             g,
             W - 250,
             18,
-            'I = ' + I.toFixed(2) + ' kg·m² · ω = ' + w.toFixed(2) + ' rad/s · L = ' + L0.toFixed(2),
+            'I = ' +
+              I.toFixed(2) +
+              ' kg·m² · ω = ' +
+              w.toFixed(2) +
+              ' rad/s · L = ' +
+              L0.toFixed(2),
             'rgba(34,211,238,0.9)'
           );
-          api.pxLabel(g, 20, H - 18, 'θ = ' + ((S.ang * 180) / Math.PI).toFixed(0) + '° turned', 'rgba(232,237,247,0.7)');
+          api.pxLabel(
+            g,
+            20,
+            H - 18,
+            'θ = ' + ((S.ang * 180) / Math.PI).toFixed(0) + '° turned',
+            'rgba(232,237,247,0.7)'
+          );
         }
 
         function drawLedger() {
@@ -2180,16 +2249,34 @@ Sims.register(
           /* the ledger itself */
           api.pxLabel(g, 20, 22, 'ANGULAR-MOMENTUM LEDGER', 'rgba(232,237,247,0.7)');
           api.pxLabel(g, 20, 48, 'I = m·r² = ' + I.toFixed(3) + ' kg·m²', 'rgba(232,237,247,0.85)');
-          api.pxLabel(g, 20, 70, 'ω = L₀ / I = ' + w.toFixed(2) + ' rad/s', 'rgba(232,237,247,0.85)');
+          api.pxLabel(
+            g,
+            20,
+            70,
+            'ω = L₀ / I = ' + w.toFixed(2) + ' rad/s',
+            'rgba(232,237,247,0.85)'
+          );
           api.pxLabel(g, 20, 92, 'K = ½Iω² = ' + KE.toFixed(2) + ' J', 'rgba(232,237,247,0.85)');
           api.pxLabel(
             g,
             20,
             122,
-            'L = I·ω = ' + I.toFixed(3) + ' × ' + w.toFixed(3) + ' = ' + (I * w).toFixed(3) + ' kg·m²/s',
+            'L = I·ω = ' +
+              I.toFixed(3) +
+              ' × ' +
+              w.toFixed(3) +
+              ' = ' +
+              (I * w).toFixed(3) +
+              ' kg·m²/s',
             'rgba(52,211,153,0.95)'
           );
-          api.pxLabel(g, 20, 146, 'L₀ = 1.28 kg·m²/s — the same at every r', 'rgba(52,211,153,0.8)');
+          api.pxLabel(
+            g,
+            20,
+            146,
+            'L₀ = 1.28 kg·m²/s — the same at every r',
+            'rgba(52,211,153,0.8)'
+          );
           api.pxLabel(
             g,
             20,
@@ -2451,17 +2538,35 @@ Sims.register(
         const sig = () => Y() * S.eps;
 
         /* ---- controls (slider order: material, strain) ---- */
-        const sMat = api.SU.slider(api.panel, 'Material', 0, 1, 1, 0, (v) => {
-          S.mat = v;
-          rebuild();
-          sync();
-          if (S.onParam) S.onParam();
-        }, (v) => (v ? 'Rubber' : 'Steel'));
-        const sEps = api.SU.slider(api.panel, 'Strain ε', 0, 0.12, 0.005, 0.04, (v) => {
-          S.eps = v;
-          sync();
-          if (S.onParam) S.onParam();
-        }, (v) => v.toFixed(3));
+        const sMat = api.SU.slider(
+          api.panel,
+          'Material',
+          0,
+          1,
+          1,
+          0,
+          (v) => {
+            S.mat = v;
+            rebuild();
+            sync();
+            if (S.onParam) S.onParam();
+          },
+          (v) => (v ? 'Rubber' : 'Steel')
+        );
+        const sEps = api.SU.slider(
+          api.panel,
+          'Strain ε',
+          0,
+          0.12,
+          0.005,
+          0.04,
+          (v) => {
+            S.eps = v;
+            sync();
+            if (S.onParam) S.onParam();
+          },
+          (v) => v.toFixed(3)
+        );
 
         /* ---- readouts ---- */
         const rS = api.SU.readout(api.readouts, 'Stress σ', '—');
@@ -2629,7 +2734,9 @@ Sims.register(
             g,
             20,
             42,
-            steel() ? 'Steel — elastic, then yielding, then hardening' : 'Rubber — it stiffens as it is stretched',
+            steel()
+              ? 'Steel — elastic, then yielding, then hardening'
+              : 'Rubber — it stiffens as it is stretched',
             'rgba(154,168,195,0.95)'
           );
           api.pxLabel(
@@ -2743,7 +2850,7 @@ Sims.register(
               ' × 10⁹ Pa × ' +
               ctx.eps.toFixed(3) +
               ' = ' +
-              (ctx.Y * ctx.eps / 1e6).toFixed(1) +
+              ((ctx.Y * ctx.eps) / 1e6).toFixed(1) +
               ' MPa. The second curve on the graph is the material response the rig draws: steel yields and then hardens, while rubber stiffens as it is stretched, so beyond the elastic limit the simple law σ = Y·ε is no longer the whole story.'
             );
           },
@@ -2857,18 +2964,36 @@ Sims.register(
         const RHO = 1000;
 
         /* ---- controls (slider order: speed, constriction) ---- */
-        const sV1 = api.SU.slider(api.panel, 'Speed v₁ (m/s)', 1, 6, 0.5, 2.5, (v) => {
-          S.v1 = v;
-          rebuild();
-          sync();
-          if (S.onParam) S.onParam();
-        }, (v) => v.toFixed(1) + ' m/s');
-        const sRatio = api.SU.slider(api.panel, 'Constriction', 1.2, 3.5, 0.1, 2, (v) => {
-          S.ratio = v;
-          rebuild();
-          sync();
-          if (S.onParam) S.onParam();
-        }, (v) => 'A₁/A₂ = ' + v.toFixed(1));
+        const sV1 = api.SU.slider(
+          api.panel,
+          'Speed v₁ (m/s)',
+          1,
+          6,
+          0.5,
+          2.5,
+          (v) => {
+            S.v1 = v;
+            rebuild();
+            sync();
+            if (S.onParam) S.onParam();
+          },
+          (v) => v.toFixed(1) + ' m/s'
+        );
+        const sRatio = api.SU.slider(
+          api.panel,
+          'Constriction',
+          1.2,
+          3.5,
+          0.1,
+          2,
+          (v) => {
+            S.ratio = v;
+            rebuild();
+            sync();
+            if (S.onParam) S.onParam();
+          },
+          (v) => 'A₁/A₂ = ' + v.toFixed(1)
+        );
 
         /* ---- readouts ---- */
         const rV2 = api.SU.readout(api.readouts, 'v₂', '—');
@@ -3063,7 +3188,10 @@ Sims.register(
             g,
             20,
             H - 24,
-            'ΔP = ½ρ(v₂² − v₁²) = ' + dP.toFixed(0) + ' Pa  ·  A₁v₁ = A₂v₂ = ' + (S.ratio * v1).toFixed(2),
+            'ΔP = ½ρ(v₂² − v₁²) = ' +
+              dP.toFixed(0) +
+              ' Pa  ·  A₁v₁ = A₂v₂ = ' +
+              (S.ratio * v1).toFixed(2),
             'rgba(34,211,238,0.95)'
           );
           api.pxLabel(g, 20, H - 8, 'lift on a wing = ΔP × area above it', 'rgba(251,191,36,0.9)');
@@ -3316,11 +3444,20 @@ Sims.register(
         ];
 
         /* ---- controls (slider order: cycle) ---- */
-        const sC = api.SU.slider(api.panel, 'Cycle', 0, 3, 1, 0, (v) => {
-          S.c = v;
-          sync();
-          if (S.onParam) S.onParam();
-        }, (v) => NAMES[v]);
+        const sC = api.SU.slider(
+          api.panel,
+          'Cycle',
+          0,
+          3,
+          1,
+          0,
+          (v) => {
+            S.c = v;
+            sync();
+            if (S.onParam) S.onParam();
+          },
+          (v) => NAMES[v]
+        );
 
         /* ---- readouts ---- */
         const rW = api.SU.readout(api.readouts, 'W (area)', '—');
@@ -3328,7 +3465,11 @@ Sims.register(
 
         function sync() {
           const c = S.c;
-          rW.set(c === 2 || c === 3 ? 'W = ' + shoelace(CLOSED[c]).toFixed(3) + ' (plot units)' : 'Area = heat input');
+          rW.set(
+            c === 2 || c === 3
+              ? 'W = ' + shoelace(CLOSED[c]).toFixed(3) + ' (plot units)'
+              : 'Area = heat input'
+          );
           rE.set(RULES[c]);
         }
 
@@ -3443,7 +3584,13 @@ Sims.register(
             api.pxLabel(g, W - 230, 22, 'open curve — no enclosed area', 'rgba(251,191,36,0.95)');
           }
           if (emphasise) {
-            api.pxLabel(g, 20, H - 62, 'W = ∮P dV — the area the loop encloses', 'rgba(232,237,247,0.85)');
+            api.pxLabel(
+              g,
+              20,
+              H - 62,
+              'W = ∮P dV — the area the loop encloses',
+              'rgba(232,237,247,0.85)'
+            );
             api.pxLabel(
               g,
               20,
@@ -3451,7 +3598,13 @@ Sims.register(
               'rectangle: ΔP·ΔV = 0.35 × 0.60 = 0.21  ·  Carnot loop: 0.183',
               'rgba(52,211,153,0.95)'
             );
-            api.pxLabel(g, 20, H - 22, 'η = 1 − Tc/Th  (Tc = 300 K) — see the graph below', 'rgba(251,191,36,0.9)');
+            api.pxLabel(
+              g,
+              20,
+              H - 22,
+              'η = 1 − Tc/Th  (Tc = 300 K) — see the graph below',
+              'rgba(251,191,36,0.9)'
+            );
           }
         }
 

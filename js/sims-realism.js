@@ -28,10 +28,30 @@ Sims.register(
         { id: 'science', label: 'Orbit analysis' }
       ],
       presets: [
-        { label: '3 electrons', apply: (s) => { s.n = 3; } },
-        { label: '1 electron', apply: (s) => { s.n = 1; } },
-        { label: '6 electrons', apply: (s) => { s.n = 6; } },
-        { label: '10 electrons', apply: (s) => { s.n = 10; } }
+        {
+          label: '3 electrons',
+          apply: (s) => {
+            s.n = 3;
+          }
+        },
+        {
+          label: '1 electron',
+          apply: (s) => {
+            s.n = 1;
+          }
+        },
+        {
+          label: '6 electrons',
+          apply: (s) => {
+            s.n = 6;
+          }
+        },
+        {
+          label: '10 electrons',
+          apply: (s) => {
+            s.n = 10;
+          }
+        }
       ],
       graphs: [
         {
@@ -93,7 +113,11 @@ Sims.register(
             'https://threejs.org/examples/textures/uv_grid_opengl.jpg',
             (tex) => {
               const geo = new THREE.SphereGeometry(0.9, 64, 64);
-              const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35, metalness: 0.1 });
+              const mat = new THREE.MeshStandardMaterial({
+                map: tex,
+                roughness: 0.35,
+                metalness: 0.1
+              });
               if (atom) scene.remove(atom);
               atom = new THREE.Mesh(geo, mat);
               scene.add(atom);
@@ -115,7 +139,10 @@ Sims.register(
         const rR = api.SU.readout(api.readouts, 'Rotation', '—');
 
         /* ---- controls ---- */
-        const sN = api.SU.slider(api.panel, 'Electrons', 1, 10, 1, 3, (v) => { S.n = v; rebuild(); });
+        const sN = api.SU.slider(api.panel, 'Electrons', 1, 10, 1, 3, (v) => {
+          S.n = v;
+          rebuild();
+        });
 
         function rebuild() {
           t = 0;
@@ -146,7 +173,11 @@ Sims.register(
           /* electron orbits — the original angles, verbatim. */
           for (let i = 0; i < electrons.length; i++) {
             const a = t * (0.8 + i * 0.3);
-            electrons[i].position.set(Math.cos(a) * 1.35, Math.sin(a * 0.7) * 0.4, Math.sin(a) * 1.35);
+            electrons[i].position.set(
+              Math.cos(a) * 1.35,
+              Math.sin(a * 0.7) * 0.4,
+              Math.sin(a) * 1.35
+            );
             api.graphs[0].push({ t: S.t, ['a' + (i % 3)]: +(a % (2 * Math.PI)).toFixed(4) });
           }
           if (atom) atom.rotation.y += 0.006;
@@ -155,9 +186,7 @@ Sims.register(
         }
 
         function draw() {
-          api.getLayer() === 'real'
-            ? renderer.render(scene, camera)
-            : drawScience();
+          api.getLayer() === 'real' ? renderer.render(scene, camera) : drawScience();
           sync();
         }
 
@@ -282,10 +311,34 @@ Sims.register(
         { id: 'science', label: 'Fluid analysis' }
       ],
       presets: [
-        { label: 'Default', apply: (s) => { s.v = 0.08; s.f = 2.5; } },
-        { label: 'Thick fluid', apply: (s) => { s.v = 0.3; s.f = 2.5; } },
-        { label: 'Strong push', apply: (s) => { s.v = 0.08; s.f = 6; } },
-        { label: 'Light', apply: (s) => { s.v = 0.01; s.f = 0.5; } }
+        {
+          label: 'Default',
+          apply: (s) => {
+            s.v = 0.08;
+            s.f = 2.5;
+          }
+        },
+        {
+          label: 'Thick fluid',
+          apply: (s) => {
+            s.v = 0.3;
+            s.f = 2.5;
+          }
+        },
+        {
+          label: 'Strong push',
+          apply: (s) => {
+            s.v = 0.08;
+            s.f = 6;
+          }
+        },
+        {
+          label: 'Light',
+          apply: (s) => {
+            s.v = 0.01;
+            s.f = 0.5;
+          }
+        }
       ],
       graphs: [
         {
@@ -311,8 +364,32 @@ Sims.register(
         S.ms = 0;
 
         /* ---- controls ---- */
-        const sVisc = api.SU.slider(api.panel, 'Viscosity', 0.01, 0.3, 0.01, 0.08, (v) => { S.v = v; rebuild(); }, null);
-        const sForce = api.SU.slider(api.panel, 'Force', 0.5, 6, 0.5, 2.5, (v) => { S.f = v; rebuild(); }, (v) => v.toFixed(2));
+        const sVisc = api.SU.slider(
+          api.panel,
+          'Viscosity',
+          0.01,
+          0.3,
+          0.01,
+          0.08,
+          (v) => {
+            S.v = v;
+            rebuild();
+          },
+          null
+        );
+        const sForce = api.SU.slider(
+          api.panel,
+          'Force',
+          0.5,
+          6,
+          0.5,
+          2.5,
+          (v) => {
+            S.f = v;
+            rebuild();
+          },
+          (v) => v.toFixed(2)
+        );
 
         /* ---- readouts ---- */
         const rM = api.SU.readout(api.readouts, 'Mode', '—');
@@ -431,9 +508,17 @@ Sims.register(
           g_.fillStyle = 'rgba(232,237,247,0.1)';
           g_.font = '12px "DM Mono", monospace';
           g_.textAlign = 'center';
-          g_.fillText('Mean kinetic energy = ½⟨v²⟩ = ' + ke.toFixed(4) + ' per particle', W / 2, 30);
+          g_.fillText(
+            'Mean kinetic energy = ½⟨v²⟩ = ' + ke.toFixed(4) + ' per particle',
+            W / 2,
+            30
+          );
           g_.fillText('viscosity Î¾ = ' + S.v + ' · force F = ' + S.f, W / 2, 60);
-          g_.fillText('A FPS-style SPH model is a toy Navier-Stokes over one grid cell.', W / 2, H - 20);
+          g_.fillText(
+            'A FPS-style SPH model is a toy Navier-Stokes over one grid cell.',
+            W / 2,
+            H - 20
+          );
           g_.textAlign = 'left';
         }
 
@@ -520,7 +605,11 @@ Sims.register(
           },
           targetTime: () => TARGET,
           question() {
-            return 'Predict first: what is the mean particle speed (m/s) at t = ' + TARGET.toFixed(1) + ' s?';
+            return (
+              'Predict first: what is the mean particle speed (m/s) at t = ' +
+              TARGET.toFixed(1) +
+              ' s?'
+            );
           },
           observe() {
             const hit = api.graphs[0].valueAt('ms', TARGET);

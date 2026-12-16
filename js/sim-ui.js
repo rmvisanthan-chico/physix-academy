@@ -36,7 +36,7 @@ import { SU, pxArrow, pxLabel } from './core.js';
 import { esc } from './utils.js';
 import { Graph } from './graph-engine.js';
 
-'use strict';
+('use strict');
 
 /* ============================================================
    1. REAL-WORLD APPLICATION MAP
@@ -215,7 +215,9 @@ export const Workstation = {
         esc(app.app) +
         '</span>' +
         '<span class="ws-chip ws-chip-mode">' +
-        esc(app.mode === '2d' ? '2D instrument' : app.mode === '3d' ? '3D apparatus' : 'Hybrid view') +
+        esc(
+          app.mode === '2d' ? '2D instrument' : app.mode === '3d' ? '3D apparatus' : 'Hybrid view'
+        ) +
         '</span>' +
         '</div>' +
         '<span class="ws-desc">' +
@@ -336,7 +338,8 @@ export const Workstation = {
     const syncTier = () => {
       tier = SimQuality.resolve(qualityMode);
       cfg = SimQuality.cfg(tier);
-      tierNote.textContent = 'tier: ' + tier.toUpperCase() + (qualityMode === 'auto' ? ' (auto)' : '');
+      tierNote.textContent =
+        'tier: ' + tier.toUpperCase() + (qualityMode === 'auto' ? ' (auto)' : '');
     };
     syncTier();
     qSel.addEventListener('change', () => {
@@ -377,7 +380,10 @@ export const Workstation = {
       scene = spec.setup(api) || {};
     } catch (err) {
       console.error('[Workstation] scene setup failed:', spec.id, err);
-      stageWrap.insertAdjacentHTML('beforeend', '<div class="ws-stage-error">Simulation failed to start.</div>');
+      stageWrap.insertAdjacentHTML(
+        'beforeend',
+        '<div class="ws-stage-error">Simulation failed to start.</div>'
+      );
       scene = null;
     }
 
