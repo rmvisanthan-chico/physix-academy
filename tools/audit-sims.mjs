@@ -998,6 +998,14 @@ async function runAudit() {
  * static or iframe simulation, where zero frames is the CORRECT steady state - so
  * the rate check is applied only to simulations that are supposed to be animating. */
 async function lifecycleChecks(page, id, opts) {
+  /* First-mount loop baseline, taken while the original mount is still live.
+     The earlier version measured both windows AFTER the remount, so a loop
+     that merely started late (0 in the first 400 ms, 2 in the next 600 ms)
+     read as a duplicated loop. The baseline must come from the first mount
+     for the comparison to mean anything. */
+  await page.evaluate(() => window.__hReset());
+  await page.waitForTimeout(400);
+  const loopsFirstMount = await page.evaluate(() => window.__hLoops());
   /* Navigate away and confirm the simulation's rendering surface and loop are
      gone.
 
@@ -1131,13 +1139,8 @@ async function lifecycleChecks(page, id, opts) {
      which is a claim about the code and immune to frame rate. Covered by
      fix-double-loop (must be flagged) and fix-healthy (must be clean). */
   if (opts.animates) {
-    /* Baseline is the loop count for this simulation's FIRST mount, which is
-         still live at the top of this function's caller. */
-    await page.evaluate(() => {
-      window.__hReset();
-    });
-    await page.waitForTimeout(400);
-    const loopsFirstMount = await page.evaluate(() => window.__hLoops());
+    /* Compare against the first-mount baseline captured at the top of this
+       function (the original mount was still live then). */
     await page.evaluate(() => {
       window.__hReset();
     });

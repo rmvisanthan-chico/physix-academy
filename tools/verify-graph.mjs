@@ -246,9 +246,9 @@ async function runEngineTests(page) {
 
 /* ================= B. SIMULATION INTEGRATION ================= */
 const SIMS = [
-  { id: 'projectile', series: ['y', 'vx', 'vy'] },
-  { id: 'shm', series: ['x', 'v'] },
-  { id: 'kin1d', series: ['x', 'v'] }
+  { id: 'projectile', series: ['y', 'vx', 'vy'], graphs: 2 },
+  { id: 'shm', series: ['x', 'v'], graphs: 2 },
+  { id: 'kin1d', series: ['x', 'v'], graphs: 1 }
 ];
 
 for (const sim of SIMS) {
@@ -385,9 +385,9 @@ for (const sim of SIMS) {
     };
   }, sim.id);
   ok(
-    `${sim.id}: remount creates exactly one graph`,
-    remount.graphs === 1,
-    remount.err || `${remount.graphs} graphs`
+    `${sim.id}: remount creates exactly the declared graphs`,
+    remount.graphs === sim.graphs,
+    remount.err || `${remount.graphs} graphs (want ${sim.graphs})`
   );
   ok(
     `${sim.id}: remount does not duplicate legend entries`,
@@ -396,8 +396,8 @@ for (const sim of SIMS) {
   );
   ok(
     `${sim.id}: remount does not stack canvases`,
-    remount.canvases === 1,
-    `${remount.canvases} canvases`
+    remount.canvases === sim.graphs,
+    `${remount.canvases} canvases (want ${sim.graphs})`
   );
 
   ok(`${sim.id}: no console errors`, errs.length === 0, errs.slice(0, 2).join(' | '));
