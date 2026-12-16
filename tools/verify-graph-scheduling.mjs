@@ -546,7 +546,7 @@ if (engineModuleAvailable) {
   );
 
   /* Pause the simulation, then the graph must go quiet too. */
-  await page.click('.sim-time-play');
+  await page.click('.ws-tplay');
   await page.waitForTimeout(400);
   const paused0 = await page.evaluate(() => {
     const g = window.PhysixGraph.graphs.all[0];
@@ -573,7 +573,7 @@ if (engineModuleAvailable) {
     const g = window.PhysixGraph.graphs.all[0];
     const n0 = g.series[0].len,
       d0 = g.drawCount;
-    document.querySelector('.sim-time-step').click();
+    document.querySelector('.ws-transport button[aria-label^="Step"]').click();
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     return { dn: g.series[0].len - n0, dd: g.drawCount - d0 };
   });
