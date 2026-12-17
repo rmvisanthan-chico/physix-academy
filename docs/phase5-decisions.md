@@ -1,6 +1,8 @@
 # Phase 5 Decision Log
 
-> Status: **Stage 0 of the Phase 5 blueprint (blueprint + this log)**
+> Status: **Stages 0–1 of the Phase 5 blueprint complete** (commit `a3430b4`,
+> both CI workflows green on 2026-12-17). Stage 2 and later are
+> `NOT STARTED` pending owner decisions P5-D3…P5-D12.
 > Created: 2026-12-17
 > Source blueprint: [`docs/phase5-blueprint.md`](./phase5-blueprint.md), Sections 10–14.
 > Companion log: [`docs/phase4b-decisions.md`](./phase4b-decisions.md) — Phase 4B
@@ -36,7 +38,7 @@ Stage 0/1 commits will be reverted; nothing external was touched.
 
 | ID     | Decision                                                                                                                                                                                | Status                                                                | Owner input needed | Proposed default (from blueprint)                            |
 | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------ |
-| P5-D1  | Accept the Phase 5 blueprint; authorize Stage 0 (blueprint + logs) and Stage 1 (pure local engines + tests, not imported by the app)                                                    | IN-PROGRESS (2026-12-17, per directive)                               | No                 | Start Stages 0–1, gate the rest                              |
+| P5-D1  | Accept the Phase 5 blueprint; authorize Stage 0 (blueprint + logs) and Stage 1 (pure local engines + tests, not imported by the app)                                                    | ACCEPTED — Stages 0–1 done (commit `a3430b4`, CI green 2026-12-17)    | No                 | Start Stages 0–1, gate the rest                              |
 | P5-D2  | Shared cloud foundation: Phase 5B/5E use the **same** Supabase project as Phase 4B (no second provider)                                                                                 | PENDING-OWNER                                                         | Cross-ref 4B-D2    | Yes; 4B-D2 authorizes it once                                |
 | P5-D3  | Teacher accounts: reuse 4B email auth with a `teacher` role; teacher sign-up **invite-only** in v1 (owner adds teachers)                                                                | PENDING-OWNER                                                         | Yes                | Invite-only v1                                               |
 | P5-D4  | Classroom age-band matrix: under-13 rejected, 13–17 requires recorded parental consent, 18+ attestation — **stricter matrix enforced in the schema from day one**, independent of 4B-D8 | PENDING-OWNER (blocks classroom enablement until 4B-D8 also resolves) | Yes                | As designed in blueprint §6.1                                |
@@ -51,15 +53,15 @@ Stage 0/1 commits will be reverted; nothing external was touched.
 
 ## 4. Stage progress
 
-| Stage                                              | Status      | Evidence                                                                                                                                |
-| -------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| P5 Stage 0 — blueprint + decision logs             | IN-PROGRESS | `docs/phase5-blueprint.md`, this log, 4B log updated with the directive                                                                 |
-| P5 Stage 1 — pure local engines + unit tests       | IN-PROGRESS | `js/insight/retention.js` (5A), `js/classroom/schema.js` (5B), `js/content/validate.js` (5C) + `tests/unit/*` — not imported by the app |
-| P5 Stage 2 — Insights UI + content validator in CI | NOT STARTED | Gated by P5-D6, P5-D8                                                                                                                   |
-| P5 Stage 3 — CI hardening                          | NOT STARTED | Gated by P5-D9                                                                                                                          |
-| P5 Stage 4 — teacher & classroom app               | NOT STARTED | Requires 4B Stages 2–3 + P5-D3…D5                                                                                                       |
-| P5 Stage 5 — 5E pilot or declined                  | NOT STARTED | Gated by P5-D10                                                                                                                         |
-| P5 Stage 6 — backups/observability                 | NOT STARTED | Gated by P5-D11                                                                                                                         |
+| Stage                                              | Status      | Evidence                                                                                                                                                                                                   |
+| -------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P5 Stage 0 — blueprint + decision logs             | DONE        | `docs/phase5-blueprint.md`, this log, 4B log updated with the directive; commit `a3430b4`                                                                                                                  |
+| P5 Stage 1 — pure local engines + unit tests       | DONE        | `js/insight/retention.js` (5A), `js/classroom/schema.js` (5B), `js/content/validate.js` (5C) + 3 new suites, 113 tests pass; not imported by the app; commit `a3430b4`, both CI workflows green 2026-12-17 |
+| P5 Stage 2 — Insights UI + content validator in CI | NOT STARTED | Gated by P5-D6, P5-D8                                                                                                                                                                                      |
+| P5 Stage 3 — CI hardening                          | NOT STARTED | Gated by P5-D9                                                                                                                                                                                             |
+| P5 Stage 4 — teacher & classroom app               | NOT STARTED | Requires 4B Stages 2–3 + P5-D3…D5                                                                                                                                                                          |
+| P5 Stage 5 — 5E pilot or declined                  | NOT STARTED | Gated by P5-D10                                                                                                                                                                                            |
+| P5 Stage 6 — backups/observability                 | NOT STARTED | Gated by P5-D11                                                                                                                                                                                            |
 
 ## 5. How the owner records a decision
 
