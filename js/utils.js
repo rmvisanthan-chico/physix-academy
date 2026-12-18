@@ -184,6 +184,60 @@ export const Store = {
       /* quota or unavailable */
     }
     idbSet(this.KEY, { v: 1, savedAt: Date.now(), data: this.data });
+    /* Sync hook (blueprint 11.1): the lazy-loaded engine listens for this.
+       Emitting is inert while no listener exists (flag off), and the engine
+       additionally debounces and hash-compares, so hydration-time saves
+       cannot cause spurious sync work. */
+    this.emit('store:changed', { at: Date.now() });
+  },
+
+  /* Guarded swap for sync-merge results (blueprint 10.4/11.1): only
+     allowlisted top-level sections may be replaced; device-local fields and
+     unknown keys are preserved. Shape is validated BEFORE anything is
+     swapped or saved; any invalid input returns false and leaves data
+     untouched. The allowlist lives in js/sync/sync-schema.js - one source
+     of truth - and is imported dynamically on purpose: a static import here
+     would add a module request to every page load, and blueprint 19.6
+     forbids extra requests while the cloud flag is off. */
+  async replaceDataFromSync(patch) {
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return false;
+    const keys = Object.keys(patch);
+    if (!keys.length) return false;
+    let isSectionKey;
+    let maxTotalBytes;
+    try {
+      const schema = await import('./sync/sync-schema.js');
+      isSectionKey = schema.isSectionKey;
+      maxTotalBytes = schema.MAX_TOTAL_BYTES;
+    } catch (e) {
+      return false;
+    }
+    for (const k of keys) {
+      if (!isSectionKey(k)) return false;
+      const v = patch[k];
+      /* Sections are not all objects: solved is a counter, lastLesson a
+         string-or-null, streakDays an array, the rest maps. Allow the sane
+         value kinds; reject undefined, functions and booleans outright.
+         (The first version demanded plain objects and silently rejected
+         every merge containing the solved counter - caught by
+         tools/verify-sync-modules.mjs scenario 4b on 2026-12-18.) */
+      if (v === undefined) return false;
+      const t = typeof v; /* null is 'object' and is allowed: lastLesson */
+      if (t !== 'object' && t !== 'number' && t !== 'string') return false;
+    }
+    /* Size guard mirrors the server's row limit; the server stays the
+       authority - this only keeps an obviously broken merge result from
+       ever touching local data. */
+    let size;
+    try {
+      size = JSON.stringify(patch).length;
+    } catch (e) {
+      return false;
+    }
+    if (size > maxTotalBytes) return false;
+    this.data = Object.assign({}, this.data, patch);
+    this.save();
+    return true;
   },
 
   /* ---------- event emitter ---------- */

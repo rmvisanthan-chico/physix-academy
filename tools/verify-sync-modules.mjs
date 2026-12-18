@@ -119,6 +119,168 @@ async function watch(page) {
   return errs;
 }
 
+const MOCK_ACCOUNT_ID = '11111111-1111-1111-1111-111111111111';
+const HX = 'cd'.repeat(32);
+const HY = 'ef'.repeat(32);
+
+/* A full mocked environment for one engine scenario: flag-on config
+   override, mocked auth, mocked sync RPC whose responses are driven by the
+   `scenario` closure variable. Returns handles for assertions. */
+async function engineEnv(scenario) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const errs = await watch(page);
+  const rpcLog = [];
+  let current = scenario;
+  let pushCount = 0;
+
+  await page.route('**/js/cloud-config.js', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/javascript; charset=utf-8',
+      body: MOCK_CONFIG
+    })
+  );
+  await context.route(
+    (url) => url.hostname === 'mock.supabase.co',
+    async (route) => {
+      const req = route.request();
+      const url = req.url();
+      if (url.includes('/auth/v1/token')) {
+        const post = req.postData() || '';
+        if (post.includes('bad@example.com')) {
+          await route.fulfill({
+            status: 400,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              code: 400,
+              error_code: 'invalid_credentials',
+              msg: 'Invalid login credentials'
+            })
+          });
+          return;
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(tokenResponse())
+        });
+        return;
+      }
+      /* the error scenario must be checked BEFORE the rpc branch: a 500 for
+         every rest call is how a failing network looks to the engine */
+      if (current === 'error' && url.includes('/rest/v1/')) {
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'Internal Error' })
+        });
+        return;
+      }
+      if (url.includes('/rest/v1/rpc/sync_progress')) {
+        const body = JSON.parse(req.postData() || '{}');
+        rpcLog.push(body);
+        const isPush = Object.keys(body.p_changed_sections || {}).length > 0;
+        let payload;
+        if (!isPush) {
+          /* pull-only: nothing changed server-side */
+          payload = {
+            status: 'ok',
+            revision: body.p_base_revision,
+            section_hashes: body.p_base_hashes,
+            updated_at: '2026-01-01T00:00:00Z'
+          };
+        } else if (current === 'missing') {
+          payload = { status: 'missing' };
+        } else if (current === 'conflict') {
+          pushCount++;
+          payload =
+            pushCount === 1
+              ? {
+                  status: 'conflict',
+                  revision: 5,
+                  section_hashes: { completed: HX, quiz: HX, notes: HY },
+                  /* SAME key, different value: a real per-key conflict
+                     (different keys merge as a clean union with nothing to
+                     archive - blueprint 10.5). */
+                  changed_sections: { notes: { 'shared-lesson': 'remote note text' } },
+                  updated_at: '2026-01-01T00:00:00Z'
+                }
+              : {
+                  status: 'ok',
+                  revision: 6,
+                  section_hashes: body.p_base_hashes,
+                  updated_at: '2026-01-01T00:00:00Z'
+                };
+        } else {
+          payload = {
+            status: 'ok',
+            revision: (body.p_base_revision || 1) + 1,
+            section_hashes: Object.assign({}, body.p_base_hashes, body.p_changed_hashes),
+            updated_at: '2026-01-01T00:00:00Z'
+          };
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(payload)
+        });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    }
+  );
+
+  await page.goto(BASE + '/#/', { waitUntil: 'networkidle' });
+  return {
+    context,
+    page,
+    errs,
+    rpcLog,
+    pushes: () => rpcLog.filter((b) => Object.keys(b.p_changed_sections || {}).length > 0)
+  };
+}
+
+/* Seed sync-store: device id, syncBound state for the mock account, and a
+   base snapshot equal to the CURRENT local sections (so only deliberate
+   test mutations show up as changes). */
+async function seedEngineState(page, revision = 1) {
+  await page.evaluate(
+    async (args) => {
+      const store = await import('/js/sync/sync-store.js');
+      const schema = await import('/js/sync/sync-schema.js');
+      const { Store } = await import('/js/utils.js');
+      const secs = schema.collectSections(Store.data);
+      const hashes = await schema.hashSections(secs);
+      await store.setState({
+        deviceId: 'test-device',
+        accountId: args.accountId,
+        mode: 'syncBound',
+        lastRevision: args.revision,
+        dirty: false
+      });
+      await store.setBase(args.accountId, {
+        revision: args.revision,
+        sections: secs,
+        section_hashes: hashes
+      });
+    },
+    { accountId: MOCK_ACCOUNT_ID, revision }
+  );
+}
+
+async function startMockedEngine(page) {
+  await page.evaluate(async () => {
+    window.__statuses = [];
+    const ac = await import('/js/sync/auth-client.js');
+    await ac.signIn({ email: 'test@example.com', password: 'goodpassword123' });
+    const eng = await import('/js/sync/sync-engine.js');
+    eng.onEngineStatus((s) => window.__statuses.push(s.status));
+    window.__eng = eng;
+    await eng.startEngine();
+  });
+}
+
 const browser = await chromium.launch({ channel: PW_CHANNEL, args: ['--no-sandbox'] });
 
 try {
@@ -355,6 +517,241 @@ try {
     ok('no console errors in the auth suite', errs.length === 0, errs.slice(0, 2).join(' | '));
 
     await context.close();
+  }
+
+  /* ================= SUITE 4: sync engine — mocked RPC cycles ================= */
+  console.log('\n== 4. sync engine — mocked RPC cycles ==');
+  {
+    const getBase = (page) =>
+      page.evaluate(async (id) => {
+        const store = await import('/js/sync/sync-store.js');
+        return store.getBase(id);
+      }, MOCK_ACCOUNT_ID);
+    const getState = (page) =>
+      page.evaluate(async () => {
+        const store = await import('/js/sync/sync-store.js');
+        return store.getState();
+      });
+    /* Manual polling, NOT page.waitForFunction: this Playwright version
+       resolves waitForFunction on the first poll when the predicate is
+       async - the returned PROMISE is itself truthy - so async conditions
+       "passed" instantly, assertions ran early, and context.close() killed
+       pending debounced cycles before they fired (the 2026-12-18 4a
+       mystery: engine correct, harness lying). page.evaluate awaits the
+       promise properly; poll until the deadline. */
+    const waitUntil = async (page, fn, arg, timeout) => {
+      const deadline = Date.now() + timeout;
+      while (Date.now() < deadline) {
+        const hit = await page
+          .evaluate(fn, arg)
+          .then((v) => !!v)
+          .catch(() => false);
+        if (hit) return true;
+        await page.waitForTimeout(500);
+      }
+      return false;
+    };
+
+    /* 4a. happy push */
+    {
+      const env = await engineEnv('ok');
+      await seedEngineState(env.page);
+      /* the emit hook itself is an invariant worth asserting */
+      const probe = await env.page.evaluate(async () => {
+        const { Store } = await import('/js/utils.js');
+        let fired = 0;
+        Store.on('store:changed', () => fired++);
+        Store.save();
+        await new Promise((r) => setTimeout(r, 50));
+        return { fired };
+      });
+      ok('store:changed fires on save', probe.fired === 1, `fired=${probe.fired}`);
+      await startMockedEngine(env.page);
+      await env.page.evaluate(() =>
+        import('/js/utils.js').then(({ Store }) => {
+          Store.data.solved = (Store.data.solved || 0) + 1;
+          Store.save();
+        })
+      );
+      const advanced = await waitUntil(
+        env.page,
+        async (id) => {
+          const store = await import('/js/sync/sync-store.js');
+          const b = await store.getBase(id);
+          return b && b.revision >= 2;
+        },
+        MOCK_ACCOUNT_ID,
+        25000
+      );
+      ok('push advances the base to revision 2', advanced);
+      const pushes = env.pushes();
+      ok(
+        'the changed section was pushed',
+        pushes.length >= 1 &&
+          Object.keys(pushes[pushes.length - 1].p_changed_sections || {}).includes('solved'),
+        pushes.length
+          ? Object.keys(pushes[pushes.length - 1].p_changed_sections || {}).join(',')
+          : 'no pushes'
+      );
+      const st = await getState(env.page);
+      ok('state marked clean with lastSyncAt', st?.dirty === false && !!st?.lastSyncAt);
+      ok(
+        'no console errors in the ok scenario',
+        env.errs.length === 0,
+        env.errs.slice(0, 2).join(' | ')
+      );
+      await env.context.close();
+    }
+
+    /* 4b. conflict -> three-way merge -> retry */
+    {
+      const env = await engineEnv('conflict');
+      await seedEngineState(env.page);
+      await startMockedEngine(env.page);
+      await env.page.evaluate(() =>
+        import('/js/utils.js').then(({ Store }) => {
+          Store.data.solved = (Store.data.solved || 0) + 1;
+          Store.data.notes = Object.assign({}, Store.data.notes, {
+            'shared-lesson': 'local note text'
+          });
+          Store.save();
+        })
+      );
+      /* wait for the merge to land locally */
+      const mergedLocal = await waitUntil(
+        env.page,
+        async () => {
+          const { Store } = await import('/js/utils.js');
+          return !!(Store.data.notes && Store.data.notes['shared-lesson']);
+        },
+        null,
+        30000
+      );
+      ok('the conflict merge applied locally', mergedLocal);
+      const notes = await env.page.evaluate(async () => {
+        const { Store } = await import('/js/utils.js');
+        return Store.data.notes;
+      });
+      ok(
+        'a same-key conflict kept the local value as primary',
+        notes && notes['shared-lesson'] === 'local note text',
+        JSON.stringify(notes || {}).slice(0, 90)
+      );
+      /* wait for the RETRY push to complete (base reaches rev 6) BEFORE
+         asserting on the rpc log - ordering matters: the retry fires
+         ~400ms after the local apply. */
+      const rev6 = await waitUntil(
+        env.page,
+        async (id) => {
+          const store = await import('/js/sync/sync-store.js');
+          const b = await store.getBase(id);
+          return b && b.revision >= 6;
+        },
+        MOCK_ACCOUNT_ID,
+        20000
+      );
+      ok('the retry reached synced at revision 6', rev6);
+      const pushes = env.pushes();
+      ok(
+        'the retry pushed against the server revision 5',
+        pushes.length >= 2 && pushes[1].p_base_revision === 5,
+        pushes.map((p) => p.p_base_revision).join(',')
+      );
+      const conflicts = await env.page.evaluate(async (id) => {
+        const store = await import('/js/sync/sync-store.js');
+        return store.listConflicts(id);
+      }, MOCK_ACCOUNT_ID);
+      ok(
+        'the notes conflict was archived for review',
+        conflicts.length >= 1,
+        `${conflicts.length} archived`
+      );
+      const backups = await env.page.evaluate(async () => {
+        const store = await import('/js/sync/sync-store.js');
+        return store.listBackups();
+      });
+      ok(
+        'a pre-merge backup exists',
+        backups.some((b) => b.reason === 'pre-merge'),
+        `${backups.length} backups`
+      );
+      await env.context.close();
+    }
+
+    /* 4c. missing row -> never auto-created */
+    {
+      const env = await engineEnv('missing');
+      await seedEngineState(env.page);
+      await startMockedEngine(env.page);
+      await env.page.evaluate(() =>
+        import('/js/utils.js').then(({ Store }) => {
+          Store.data.solved = (Store.data.solved || 0) + 1;
+          Store.save();
+        })
+      );
+      const seen = await waitUntil(
+        env.page,
+        () => window.__statuses.includes('missing-row'),
+        null,
+        25000
+      );
+      ok('a vanished cloud row surfaces as missing-row', seen);
+      const st = await getState(env.page);
+      ok(
+        'state moved to migrationPending for the UI recovery flow',
+        st?.mode === 'migrationPending',
+        String(st?.mode)
+      );
+      await env.context.close();
+    }
+
+    /* 4d. network error -> dirty + backoff, data untouched */
+    {
+      const env = await engineEnv('error');
+      await seedEngineState(env.page);
+      await startMockedEngine(env.page);
+      await env.page.evaluate(() =>
+        import('/js/utils.js').then(({ Store }) => {
+          Store.data.solved = (Store.data.solved || 0) + 1;
+          Store.save();
+        })
+      );
+      const errored = await waitUntil(
+        env.page,
+        () => window.__statuses.includes('error'),
+        null,
+        25000
+      );
+      ok('an RPC failure surfaces as error status', errored);
+      const st = await getState(env.page);
+      ok(
+        'the failed cycle marks dirty and keeps the error code',
+        st?.dirty === true && !!st?.lastErrorCode,
+        JSON.stringify({ dirty: st?.dirty, code: st?.lastErrorCode })
+      );
+      const base = await getBase(env.page);
+      ok('the failed cycle left the base untouched', base?.revision === 1, String(base?.revision));
+      await env.context.close();
+    }
+
+    /* 4e. pull-only cycle sends empty changes and never bumps */
+    {
+      const env = await engineEnv('ok');
+      await seedEngineState(env.page, 7);
+      await startMockedEngine(env.page);
+      const settled = await waitUntil(
+        env.page,
+        () => window.__statuses.includes('synced'),
+        null,
+        20000
+      );
+      ok('the initial pull-only cycle completes', settled);
+      const pull = env.rpcLog.find((b) => Object.keys(b.p_changed_sections || {}).length === 0);
+      ok('the pull sent empty changed sections', !!pull);
+      const base = await getBase(env.page);
+      ok('the pull did not bump the revision', base?.revision === 7, String(base?.revision));
+      await env.context.close();
+    }
   }
 } finally {
   await browser.close();
