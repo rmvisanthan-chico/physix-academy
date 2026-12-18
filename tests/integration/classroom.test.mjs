@@ -206,6 +206,18 @@ it('create_classroom derives the id from the code', async () => {
   assert.equal(res.data?.id, 'cl-w4vx5y');
 });
 
+it('codes using every allowed symbol class are accepted', async () => {
+  /* L is allowed (the alphabet excludes only I, O, 0, 1) - the SQL side
+     once dropped it and rejected client-valid codes. */
+  const res = await rpc(
+    'create_classroom',
+    { p_name: 'Alphabet Check', p_code: 'L4B3NC' },
+    { token: S.teacher.token }
+  );
+  assert.equal(res.status, 200, res.text);
+  assert.equal(res.data?.id, 'cl-l4b3nc');
+});
+
 it('duplicate codes are rejected', async () => {
   const res = await rpc(
     'create_classroom',

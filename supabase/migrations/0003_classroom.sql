@@ -32,7 +32,11 @@
 create table public.classrooms (
   id text primary key check (id ~ '^cl-[a-z0-9]{6,12}$'),
   code text not null unique
-    check (code ~ '^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$'),
+    /* Must stay byte-identical to CODE_ALPHABET in js/classroom/schema.js
+       (32 symbols: no I, no O, no 0, no 1 - L IS allowed). The first version
+       dropped the L (31 symbols) and would have rejected client-valid codes;
+       caught by tools/verify-sql-logic.mjs on 2026-12-18. */
+    check (code ~ '^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$'),
   name text not null check (char_length(name) between 1 and 60),
   owner_id uuid not null references auth.users (id) on delete cascade,
   created_at timestamptz not null default now()
@@ -70,7 +74,12 @@ create table public.assignments (
   due_in_hours integer check (due_in_hours between 1 and 720),
   note text check (note is null or char_length(note) <= 200),
   created_at timestamptz not null default now(),
-  created_by uuid not null references auth.users (id),
+  /* on delete cascade, not the NO ACTION default: deleting a teacher must
+     not deadlock against the classroom cascade (the RI check on this column
+     fired before the assignments were removed via the classroom path -
+     caught by tools/verify-sql-logic.mjs, 2026-12-18). Semantically nothing
+     changes: those assignments die with the classroom anyway. */
+  created_by uuid not null references auth.users (id) on delete cascade,
   constraint assignments_free_has_no_target
     check (kind <> 'free' or target_id is null),
   constraint assignments_nonfree_has_target
@@ -154,8 +163,20 @@ revoke all on public.assignments from anon, authenticated;
 revoke all on public.assignment_completions from anon, authenticated;
 
 grant select on public.classrooms to authenticated;
+/* Members may select their OWN membership row (the self-select policy below
+   is the only filter); the full roster stays behind the teacher RPC. The
+   first version of this migration forgot the grant entirely, so even a
+   student could not read their own row - caught by
+   tools/verify-sql-logic.mjs on 2026-12-18. */
+grant select on public.class_members to authenticated;
 grant select on public.assignments to authenticated;
-grant select, insert on public.assignment_completions to authenticated;
+/* Completions are READ-selectable by their owner, never directly writable:
+   an insert policy could only check student_id = auth.uid(), not that the
+   assignment belongs to the inserter's classroom - a fabricated completion
+   would slip through. complete_assignment (RPC) re-checks membership, so
+   the table gets no insert grant at all. Same deny-by-default principle as
+   user_progress in 0001. */
+grant select on public.assignment_completions to authenticated;
 
 -- Classrooms: the owner has full control of their own; an active member may
 -- read the classroom they belong to. No anon access at all.
@@ -200,16 +221,12 @@ create policy assignments_member_select on public.assignments
     )
   );
 
--- Completions: a student reads and inserts only their own row. Teachers get
--- aggregates through the RPC (k-anonymous, >= 3 students), never the rows.
+-- Completions: a student reads only their own rows. Teachers get aggregates
+-- through the RPC (k-anonymous, >= 3 students), never the rows.
 create policy completions_self_select on public.assignment_completions
   for select to authenticated
   using (student_id = auth.uid());
 
-create policy completions_self_insert on public.assignment_completions
-  for insert to authenticated
-  with check (student_id = auth.uid());
-
--- No update/delete policies anywhere in v1: membership changes,
--- deactivations and assignment edits all go through the RPCs (0004), which
--- re-validate the schema.js rules server-side.
+-- No insert/update/delete policies or grants on ANY classroom table in v1:
+-- membership changes, completions and assignment edits all go through the
+-- RPCs (0004), which re-validate the schema.js rules server-side.

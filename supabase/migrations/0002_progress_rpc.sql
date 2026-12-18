@@ -282,6 +282,13 @@ begin
       values (v_uid, p_base_revision, v_previous, v_payload_bytes, v_client);
 
       loop
+        -- Budget check FIRST: within budget means no pruning at all. (The
+        -- first version deleted before checking and over-pruned the archive
+        -- down to one row per user - caught by tools/verify-sql-logic.mjs
+        -- on 2026-12-18, the reason that harness exists.)
+        exit when (select count(*) from public.progress_revisions where user_id = v_uid) <= 20
+             and (select coalesce(sum(payload_bytes), 0)
+                    from public.progress_revisions where user_id = v_uid) <= 262144;
         delete from public.progress_revisions
          where id = (
            select min(id)
@@ -292,10 +299,7 @@ begin
               )
          );
         get diagnostics v_pruned = row_count;
-        exit when v_pruned = 0;
-        exit when (select count(*) from public.progress_revisions where user_id = v_uid) <= 20
-             and (select coalesce(sum(payload_bytes), 0)
-                    from public.progress_revisions where user_id = v_uid) <= 262144;
+        exit when v_pruned = 0; /* only the newest row remains; it always fits */
       end loop;
     else
       -- Previous value too large to archive: skip, report, and let the client

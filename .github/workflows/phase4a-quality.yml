@@ -67,6 +67,16 @@ jobs:
           node tools/audit-content.mjs --self-test
           node tools/audit-content.mjs
 
+      # SQL logic gate (Phase 4B/5B backend): runs the real migrations and
+      # every RPC/RLS/trigger/cascade against an in-process Postgres
+      # (PGlite - WebAssembly, no Docker, no admin). Proven 77/77 locally on
+      # 2026-12-18; caught four real schema/RPC bugs before any Docker
+      # session. Future migration changes are verified on every push.
+      - name: Run SQL logic verification
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts @electric-sql/pglite
+          node tools/verify-sql-logic.mjs
+
       - name: Start test server
         run: |
           python -m http.server 4311 --bind 127.0.0.1 &

@@ -46,7 +46,8 @@ begin
   if char_length(v_name) < 1 or char_length(v_name) > 60 then
     raise exception using errcode = '22023', message = 'bad_name';
   end if;
-  if p_code is null or p_code !~ '^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$' then
+  /* byte-identical to CODE_ALPHABET in js/classroom/schema.js - see 0003 */
+  if p_code is null or p_code !~ '^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$' then
     raise exception using errcode = '22023', message = 'bad_code';
   end if;
 
