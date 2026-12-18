@@ -51,6 +51,7 @@ function loadPlaywright() {
 }
 const { chromium } = loadPlaywright();
 const BASE = process.argv[2] || 'http://127.0.0.1:4311';
+const BASE_RE = /^https?:\/\/[^/]+/; /* strip origin for restLog paths */
 const PW_CHANNEL = process.env.PW_CHANNEL || 'chrome';
 
 const results = [];
@@ -136,6 +137,26 @@ const MOCK_ACCOUNT_ID = '11111111-1111-1111-1111-111111111111';
 const HX = 'cd'.repeat(32);
 const HY = 'ef'.repeat(32);
 
+/* A cloud progress row for the migration scenarios (suite 8). Deliberately
+   different from what the tests plant locally so merge/replace have real
+   work to do. Empty section_hashes: every merged section then differs from
+   the cloud copy, so the merge push has something to send. */
+const MIG_CLOUD_ROW = {
+  sections: {
+    completed: { 'l1.cloud': 1700000000000 },
+    quiz: {},
+    solved: 7,
+    streakDays: [],
+    timeLog: {},
+    lastLesson: null,
+    notes: { 'cloud-lesson': 'cloud note text' },
+    achievements: {}
+  },
+  section_hashes: {},
+  revision: 3,
+  updated_at: '2026-01-01T00:00:00Z'
+};
+
 /* Manual polling, NOT page.waitForFunction: this Playwright version
    resolves waitForFunction on the first poll when the predicate is
    async - the returned PROMISE is itself truthy - so async conditions
@@ -164,6 +185,7 @@ async function engineEnv(scenario) {
   const page = await context.newPage();
   const errs = await watch(page);
   const rpcLog = [];
+  const restLog = []; /* every /rest/v1/ call: { method, path, body } - migration asserts */
   let current = scenario;
   let pushCount = 0;
 
@@ -207,6 +229,35 @@ async function engineEnv(scenario) {
           status: 500,
           contentType: 'application/json',
           body: JSON.stringify({ message: 'Internal Error' })
+        });
+        return;
+      }
+      if (url.includes('/rest/v1/')) {
+        let body = null;
+        try {
+          body = JSON.parse(req.postData() || 'null');
+        } catch {
+          body = null;
+        }
+        restLog.push({ method: req.method(), path: url.replace(BASE_RE, ''), body });
+      }
+      if (url.includes('/rest/v1/rpc/create_progress')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ status: 'created', revision: 1 })
+        });
+        return;
+      }
+      /* getCloudProgress: the SDK's maybeSingle() sends a normal array
+         select and reduces client-side (vendored bundle, isMaybeSingle
+         branch) - one row -> object, zero rows -> null. */
+      if (url.includes('/rest/v1/user_progress')) {
+        const rows = current === 'mig-row' ? [MIG_CLOUD_ROW] : [];
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(rows)
         });
         return;
       }
@@ -270,6 +321,7 @@ async function engineEnv(scenario) {
     page,
     errs,
     rpcLog,
+    restLog,
     pushes: () => rpcLog.filter((b) => Object.keys(b.p_changed_sections || {}).length > 0)
   };
 }
@@ -1078,6 +1130,21 @@ try {
       25000
     );
     ok('sign-in renders the signed-in panel', panelSeen);
+    /* A fresh sign-in with no cloud binding auto-opens the migration
+       preview (blueprint 19.3 step 4). Suite 7 tests the panel, so
+       dismiss the dialog with Escape - suite 8 exercises the dialog
+       itself. If no dialog appears the press is harmless. */
+    const migOpened = await waitUntil(
+      page,
+      () => !!document.getElementById('acct-mig-backdrop'),
+      null,
+      10000
+    );
+    ok('the migration preview auto-opens for a fresh sign-in', migOpened);
+    if (migOpened) {
+      await page.keyboard.press('Escape');
+      await waitUntil(page, () => !document.getElementById('acct-mig-backdrop'), null, 10000);
+    }
     const masked = panelSeen ? await page.textContent('#acct-email-masked') : '';
     ok(
       'the identity is masked by default',
@@ -1191,6 +1258,265 @@ try {
     );
     await env.context.close();
   }
+
+  /* ============ SUITE 8: migration preview + confirm (blueprint 10) ============ */
+  console.log('\n== 8. migration preview and confirm — mocked cloud ==');
+  {
+    const getSt = (page) =>
+      page.evaluate(async () => {
+        const store = await import('/js/sync/sync-store.js');
+        return store.getState();
+      });
+    const getBs = (page) =>
+      page.evaluate(async (id) => {
+        const store = await import('/js/sync/sync-store.js');
+        return store.getBase(id);
+      }, MOCK_ACCOUNT_ID);
+    const backupsOf = (page) =>
+      page.evaluate(async () => {
+        const store = await import('/js/sync/sync-store.js');
+        return store.listBackups();
+      });
+
+    /* Sign in with local progress planted, and return once the migration
+       preview has auto-opened (blueprint 19.3 step 4). */
+    const migSignIn = async (env, plantLocal) => {
+      const { page } = env;
+      await page.evaluate(() => {
+        window.location.hash = '#/account';
+      });
+      await waitUntil(page, () => !!document.getElementById('tab-signin'), null, 20000);
+      if (plantLocal) {
+        await page.evaluate(async () => {
+          const { Store } = await import('/js/utils.js');
+          Store.data.completed = Object.assign({}, Store.data.completed, {
+            'l1.local': 1700000000000
+          });
+          Store.data.notes = Object.assign({}, Store.data.notes, {
+            'local-note': 'local note text'
+          });
+          Store.data.solved = (Store.data.solved || 0) + 5;
+          Store.save();
+        });
+      }
+      await page.fill('#acct-si-email', 'test@example.com');
+      await page.fill('#acct-si-pw', 'goodpassword123');
+      await page.click('#acct-si-btn');
+      await waitUntil(page, () => !!document.getElementById('acct-signout'), null, 25000);
+      return waitUntil(page, () => !!document.getElementById('acct-mig-backdrop'), null, 15000);
+    };
+
+    /* 8a. engine binding: a fresh sign-in with no cloud base lands in
+       migrationPending with the account id bound (the engine fix). The
+       engine writes these asynchronously after the auth event, so wait
+       for the state to settle rather than reading it once. */
+    {
+      const env = await engineEnv('mig-empty');
+      const dlg = await migSignIn(env, true);
+      ok('the migration preview auto-opens after sign-in', dlg);
+      /* NB: the account id must be passed as the evaluate ARG - referencing
+         the Node-side MOCK_ACCOUNT_ID inside the page function leaves it
+         undefined in the browser and the condition never matches (the
+         first run of suite 8 caught exactly this). */
+      const bound = await waitUntil(
+        env.page,
+        async (id) => {
+          const store = await import('/js/sync/sync-store.js');
+          const st = await store.getState();
+          return st && st.accountId === id && st.mode === 'migrationPending';
+        },
+        MOCK_ACCOUNT_ID,
+        15000
+      );
+      ok(
+        'sign-in binds the account and lands in migrationPending',
+        bound,
+        bound ? '' : 'state never settled'
+      );
+      await env.context.close();
+    }
+
+    /* 8b. "Not now" declines: localWithAccount, zero cloud writes. */
+    {
+      const env = await engineEnv('mig-empty');
+      await migSignIn(env, true);
+      await env.page.click('#acct-mig-not-now');
+      const declined = await waitUntil(
+        env.page,
+        async () => {
+          const store = await import('/js/sync/sync-store.js');
+          const st = await store.getState();
+          return st && st.mode === 'localWithAccount';
+        },
+        null,
+        20000
+      );
+      ok('declining sets localWithAccount', declined);
+      const writes = env.restLog.filter(
+        (r) =>
+          r.path.includes('/rpc/create_progress') ||
+          (r.path.includes('/rpc/sync_progress') &&
+            r.body &&
+            Object.keys(r.body.p_changed_sections || {}).length > 0)
+      );
+      ok('declining makes zero cloud writes', writes.length === 0, `${writes.length} writes`);
+      await env.context.close();
+    }
+
+    /* 8c. upload (empty cloud): create_progress, syncBound, base at rev 1. */
+    {
+      const env = await engineEnv('mig-empty');
+      await migSignIn(env, true);
+      const bodyText = await env.page.textContent('#acct-mig-body');
+      ok(
+        'the preview reports an empty cloud account',
+        /no progress\s*row yet/i.test(bodyText || ''),
+        (bodyText || '').slice(0, 60)
+      );
+      await env.page.click('#acct-mig-upload');
+      const bound = await waitUntil(
+        env.page,
+        async () => {
+          const store = await import('/js/sync/sync-store.js');
+          const st = await store.getState();
+          return st && st.mode === 'syncBound';
+        },
+        null,
+        20000
+      );
+      ok('upload binds the device as syncBound', bound);
+      const created = env.restLog.filter((r) => r.path.includes('/rpc/create_progress'));
+      ok('create_progress was called once', created.length === 1, `${created.length} calls`);
+      const base = await getBs(env.page);
+      ok(
+        'the base is saved at revision 1',
+        base && base.revision === 1,
+        String(base && base.revision)
+      );
+      await env.context.close();
+    }
+
+    /* 8d. merge (cloud row exists): both sides kept locally, a push made,
+       a pre-migration backup taken, device bound. */
+    {
+      const env = await engineEnv('mig-row');
+      await migSignIn(env, true);
+      await env.page.click('#acct-mig-merge');
+      const mergedLocal = await waitUntil(
+        env.page,
+        async () => {
+          const { Store } = await import('/js/utils.js');
+          return !!(
+            Store.data.completed &&
+            Store.data.completed['l1.local'] &&
+            Store.data.completed['l1.cloud']
+          );
+        },
+        null,
+        25000
+      );
+      ok("the merge kept both devices' lessons locally", mergedLocal);
+      const notes = await env.page.evaluate(async () => {
+        const { Store } = await import('/js/utils.js');
+        return Store.data.notes;
+      });
+      ok(
+        'the merge kept both notes',
+        notes && notes['local-note'] && notes['cloud-lesson'],
+        JSON.stringify(notes || {}).slice(0, 70)
+      );
+      const push = env.restLog.find(
+        (r) =>
+          r.path.includes('/rpc/sync_progress') &&
+          r.body &&
+          Object.keys(r.body.p_changed_sections || {}).length > 0
+      );
+      ok('the merge pushed the changed sections', !!push);
+      const bks = await backupsOf(env.page);
+      ok(
+        'a pre-migration backup exists',
+        bks.some((b) => String(b.reason || '').startsWith('pre-migration-')),
+        `${bks.length} backups`
+      );
+      const st = await getSt(env.page);
+      ok(
+        'the device is syncBound after the merge',
+        st && st.mode === 'syncBound',
+        String(st && st.mode)
+      );
+      await env.context.close();
+    }
+
+    /* 8e. use cloud: local replaced by the cloud copy, no push, backup kept. */
+    {
+      const env = await engineEnv('mig-row');
+      await migSignIn(env, true);
+      await env.page.click('#acct-mig-use-cloud');
+      const cloudLocal = await waitUntil(
+        env.page,
+        async () => {
+          const { Store } = await import('/js/utils.js');
+          return !!(
+            Store.data.completed &&
+            Store.data.completed['l1.cloud'] &&
+            !Store.data.completed['l1.local']
+          );
+        },
+        null,
+        25000
+      );
+      ok('use-cloud replaced the local lessons with the cloud copy', cloudLocal);
+      const pushes = env.restLog.filter(
+        (r) =>
+          r.path.includes('/rpc/sync_progress') &&
+          r.body &&
+          Object.keys(r.body.p_changed_sections || {}).length > 0
+      );
+      ok('use-cloud made no cloud push', pushes.length === 0, `${pushes.length} pushes`);
+      const bks = await backupsOf(env.page);
+      ok(
+        'use-cloud still backed up the local data first',
+        bks.some((b) => String(b.reason || '').startsWith('pre-migration-')),
+        `${bks.length} backups`
+      );
+      const st = await getSt(env.page);
+      ok(
+        'the device is syncBound after use-cloud',
+        st && st.mode === 'syncBound',
+        String(st && st.mode)
+      );
+      await env.context.close();
+    }
+
+    /* 8f. replace cloud: pushed with p_archive_all, pre-replace snapshot kept. */
+    {
+      const env = await engineEnv('mig-row');
+      await migSignIn(env, true);
+      await env.page.click('#acct-mig-replace');
+      const replaced = await waitUntil(
+        env.page,
+        async () => {
+          const store = await import('/js/sync/sync-store.js');
+          const st = await store.getState();
+          return st && st.mode === 'syncBound';
+        },
+        null,
+        25000
+      );
+      ok('replace binds the device as syncBound', replaced);
+      const replacePush = env.restLog.find(
+        (r) => r.path.includes('/rpc/sync_progress') && r.body && r.body.p_archive_all === true
+      );
+      ok('replace pushed with p_archive_all', !!replacePush);
+      const bks = await backupsOf(env.page);
+      ok(
+        'a pre-replace cloud snapshot was saved',
+        bks.some((b) => b.reason === 'pre-replace-cloud'),
+        `${bks.length} backups`
+      );
+      await env.context.close();
+    }
+  }
 } finally {
   await browser.close();
 }
@@ -1204,5 +1530,5 @@ if (failed.length) {
 }
 console.log(
   'Flag-off parity, IndexedDB store, mocked auth, engine cycles, ' +
-    'callback page and account views all verified.'
+    'callback page, account views and migration flows all verified.'
 );

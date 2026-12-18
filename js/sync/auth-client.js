@@ -98,6 +98,19 @@ export async function exchangeCodeForSession(code) {
   return c.auth.exchangeCodeForSession(code);
 }
 
+/* Read the signed-in user's own cloud progress row - RLS scopes the
+   query to auth.uid(), so no user id is ever sent or trusted (blueprint
+   10.4 step 2). Returns { row, error }; row is null when the account has
+   no progress row yet. Used by the migration preview. */
+export async function getCloudProgress() {
+  const c = await getClient();
+  const { data, error } = await c
+    .from('user_progress')
+    .select('sections, section_hashes, revision, updated_at')
+    .maybeSingle();
+  return { row: data || null, error: error || null };
+}
+
 export async function updatePassword(password) {
   const c = await getClient();
   return c.auth.updateUser({ password });

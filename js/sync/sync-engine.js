@@ -218,15 +218,53 @@ function gentlePull() {
   scheduleCycle({ pull: true });
 }
 
+/* Bind the device to the signed-in account (blueprint 11.2 state) and
+   work out the sync state: an account with no cloud base and no explicit
+   local-only decision is migrationPending - the engine writes NOTHING in
+   that state until the user confirms a migration preview (10.1, 19.3
+   step 4). The cycle gate below only ever runs for syncBound. */
+async function bindAccount(session) {
+  const uid = session && session.user ? session.user.id : null;
+  if (!uid) return;
+  const st = (await store.getState().catch(() => null)) || {};
+  if (st.accountId !== uid) {
+    await store.setState({ accountId: uid }).catch(() => {});
+  }
+  const base = await store.getBase(uid).catch(() => null);
+  const st2 = (await store.getState().catch(() => null)) || {};
+  const keepState = st2.mode === 'syncBound' || st2.mode === 'localWithAccount';
+  if (!base && !keepState && st2.mode !== 'migrationPending') {
+    await store.setState({ mode: 'migrationPending' }).catch(() => {});
+  }
+}
+
 function onAuthState(session) {
   if (!session) {
     clearTimeout(debounceTimer);
     debounceTimer = 0;
     noteStatus('signed-out');
+    /* Sign-out cleanup (blueprint 11.2): drop this device's cloud base
+       and reset the binding. Backups and conflict archives stay - they
+       are the recovery net until the user clears them. */
+    (async () => {
+      const st = await store.getState().catch(() => null);
+      if (st && st.accountId) {
+        await store.clearBase(st.accountId).catch(() => {});
+        await store
+          .setState({
+            accountId: null,
+            mode: 'localOnly',
+            lastRevision: null,
+            dirty: false,
+            lastErrorCode: null
+          })
+          .catch(() => {});
+      }
+    })();
     return;
   }
   noteStatus('auth-changed', { accountId: session.user ? session.user.id : null });
-  scheduleCycle({ pull: true });
+  bindAccount(session).finally(() => scheduleCycle({ pull: true }));
 }
 
 /* ---------- the sync cycle (§11.4) ---------- */
