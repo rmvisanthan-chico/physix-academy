@@ -72,10 +72,21 @@ jobs:
       # (PGlite - WebAssembly, no Docker, no admin). Proven 77/77 locally on
       # 2026-12-18; caught four real schema/RPC bugs before any Docker
       # session. Future migration changes are verified on every push.
+      #
+      # PGlite goes into its own prefix, NOT the repo's node_modules: a bare
+      # `npm install --no-save` in the repo reconciles against package.json
+      # and PRUNES playwright (installed earlier, also --no-save) - that is
+      # exactly what failed 78bf76d's audit step 3/3 attempts with
+      # "Cannot find module 'playwright'". The standalone workflow documents
+      # the same trap and uses this prefix pattern; this step copies it.
       - name: Run SQL logic verification
         run: |
-          npm install --no-save --no-package-lock --ignore-scripts @electric-sql/pglite
-          node tools/verify-sql-logic.mjs
+          set -euo pipefail
+          DEPS="${RUNNER_TEMP}/sql-deps"
+          mkdir -p "$DEPS"
+          printf '{"name":"sql-deps","private":true}\n' > "$DEPS/package.json"
+          npm install --prefix "$DEPS" --no-save --no-package-lock --ignore-scripts @electric-sql/pglite
+          NODE_PATH="$DEPS/node_modules" node tools/verify-sql-logic.mjs
 
       - name: Start test server
         run: |
