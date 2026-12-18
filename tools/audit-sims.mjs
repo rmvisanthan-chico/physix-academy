@@ -988,6 +988,20 @@ async function runAudit() {
   await browser.close();
 }
 
+/* Both loop-count windows MUST be the same length. The count is the number of
+ * distinct rAF callback identities registered inside the window, and a longer
+ * window can only ever see MORE of them - never fewer. The earlier version
+ * measured the first mount over 400 ms and the remount over 600 ms, so on a
+ * slow CI runner a loop identity that started after 400 ms was missed in the
+ * baseline and then caught by the longer remount window: healthy sims reported
+ * +1/+2 "added" loops (observed across 5 consecutive CI runs on 2026-12-17/18,
+ * different sims each time, while the true leak check - "unmount stops the
+ * animation loop" - passed every time and the audit passed on fast local
+ * machines). Equal windows make the comparison a claim about the code, which
+ * is what it is meant to be. The remount window's 600 ms is kept as the value:
+ * it is the longer, more settled of the two. */
+const LOOP_COUNT_WINDOW_MS = 600;
+
 /* Lifecycle: unmount must release everything; remount must create exactly what
  * the first mount created.
  *
@@ -1004,7 +1018,7 @@ async function lifecycleChecks(page, id, opts) {
      read as a duplicated loop. The baseline must come from the first mount
      for the comparison to mean anything. */
   await page.evaluate(() => window.__hReset());
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(LOOP_COUNT_WINDOW_MS);
   const loopsFirstMount = await page.evaluate(() => window.__hLoops());
   /* Navigate away and confirm the simulation's rendering surface and loop are
      gone.
@@ -1144,7 +1158,7 @@ async function lifecycleChecks(page, id, opts) {
     await page.evaluate(() => {
       window.__hReset();
     });
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(LOOP_COUNT_WINDOW_MS);
     const loopsAfterRemount = await page.evaluate(() => window.__hLoops());
     const added = loopsAfterRemount - loopsFirstMount;
     add(
