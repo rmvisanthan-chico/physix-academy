@@ -402,6 +402,23 @@ it('assignment rules are enforced', async () => {
 });
 
 it('completions are membership-gated and idempotent', async () => {
+  /* s4 joins LATE, here: the roster test above ran while s4 was still
+     outside and correctly saw three active students; the completion gate
+     must see the new member from this point on. (The first real-stack
+     run - CI 50330639666 - caught this test expecting s4 to complete an
+     assignment without ever joining.) */
+  const s4joined = await rpc(
+    'join_classroom',
+    {
+      p_code: 'K7MN2P',
+      p_alias: 'alias-' + S.s4.id.slice(0, 6),
+      p_age_band: '18+',
+      p_parental_consent: null
+    },
+    { token: S.s4.token }
+  );
+  assert.equal(s4joined.status, 200, JSON.stringify(s4joined.data));
+
   const outsiderDone = await rpc(
     'complete_assignment',
     { p_assignment_id: S.asg1 },

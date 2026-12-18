@@ -178,11 +178,17 @@ it('create_progress rejects a malformed hash', async () => {
 });
 
 it('create_progress never overwrites an existing row', async () => {
+  /* The row carries the notes key from the start: a real client creates
+     rows with the full synced section set (sync-schema collects every
+     key), and sync_progress archives only keys that EXIST on the old row
+     - there is no previous value to recover for a key that was never
+     there. The first real-stack run (CI 50330639666) caught this test
+     planting an unrealistically partial row. */
   const first = await rpc(
     'create_progress',
     {
-      p_sections: { completed: { 'l1.a': 1 } },
-      p_section_hashes: { completed: H },
+      p_sections: { completed: { 'l1.a': 1 }, notes: {} },
+      p_section_hashes: { completed: H, notes: H },
       p_client_id: 'dev-1'
     },
     { token: tokenA }
