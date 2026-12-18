@@ -9,8 +9,14 @@
  */
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/* Plain utf8 read for the payload walk; callers tolerate missing files. */
+function readFileSyncSafe(p) {
+  return readFileSync(p, 'utf8');
+}
 function loadPlaywright() {
   try {
     return createRequire(import.meta.url)('playwright');
@@ -260,6 +266,119 @@ const hasReset = await page.evaluate(() => {
 });
 console.log(`  [info] reset button on newton: ${hasReset || 'none'}`);
 
+/* ---- Phase 5 performance budgets (P5-D9; blueprint §8.1) ----
+   Baselines were measured BEFORE any budget was set, per the consultation's
+   "baseline first" rule, and are recorded in docs/release.md (2026-12-18):
+   behavioural numbers above plus the payload below. */
+
+/* 1. Initial HTML+JS payload. The site ships as authored (no production
+   bundler), so the honest initial payload is index.html + the eager module
+   graph of js/main.js + index.html's eager classic scripts. Dynamic
+   import() calls are lazy by design and excluded. Cache-busting queries
+   (?v=NN) are stripped the way the browser strips them.
+   Measured baseline 2026-12-18: 1,680,286 bytes (1640.9 KB, 59 files). */
+const BUNDLE_BUDGET_BYTES = 1800 * 1024;
+{
+  const seen = new Set();
+  const queue = ['js/main.js'];
+  const importRe = /(?:^|\n)\s*import\s+(?:[^'"]*?from\s+)?'(\.[^']+)'/g;
+  let bytes = 0;
+  let count = 0;
+  const addFile = (rel) => {
+    if (seen.has(rel)) return;
+    seen.add(rel);
+    try {
+      bytes += Buffer.byteLength(readFileSyncSafe(path.join(ROOT, rel)));
+      count++;
+    } catch {
+      count++;
+    }
+  };
+  while (queue.length) {
+    const rel = queue.shift();
+    if (seen.has(rel)) continue;
+    let src;
+    try {
+      src = readFileSyncSafe(path.join(ROOT, rel));
+    } catch {
+      continue;
+    }
+    seen.add(rel);
+    bytes += Buffer.byteLength(src);
+    count++;
+    let m;
+    importRe.lastIndex = 0;
+    while ((m = importRe.exec(src))) {
+      const bare = m[1].split('?')[0];
+      queue.push(path.posix.normalize(path.posix.dirname(rel) + '/' + bare));
+    }
+  }
+  const html = readFileSyncSafe(path.join(ROOT, 'index.html'));
+  if (!seen.has('index.html')) {
+    seen.add('index.html');
+    bytes += Buffer.byteLength(html);
+    count++;
+  }
+  const scriptRe = /<script[^>]+src="([^"]+)"[^>]*>/g;
+  let sm;
+  while ((sm = scriptRe.exec(html))) {
+    const src = sm[1];
+    if (/^https?:\/\//.test(src)) continue;
+    const rel = src.replace(/^\.?\//, '').split('?')[0];
+    if (!rel || rel.startsWith('_vercel/') || seen.has(rel)) continue;
+    addFile(rel);
+  }
+  ok(
+    'initial HTML+JS within budget',
+    bytes <= BUNDLE_BUDGET_BYTES,
+    `${(bytes / 1024).toFixed(0)} KB across ${count} files vs cap ${(BUNDLE_BUDGET_BYTES / 1024).toFixed(0)} KB`
+  );
+}
+
+/* 2. First paint on a throttled mobile profile: a 390x844 touch viewport at
+   4x CPU throttle loading the home page. The budget is the blueprint's
+   "first interactive < 3.5s on a throttled mobile profile", measured as LCP
+   - the platform's standard first-paint metric - captured from before any
+   script runs so nothing is missed. */
+const MOBILE_LCP_BUDGET_MS = 3500;
+{
+  const mctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 2
+  });
+  const mpage = await mctx.newPage();
+  await mpage.addInitScript(() => {
+    window.__lcp = 0;
+    try {
+      /* window.-qualified: this callback runs in the browser, but the linter
+         only knows Node globals in this file. */
+      new window.PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) window.__lcp = entry.startTime;
+      }).observe({ type: 'largest-contentful-paint', buffered: true });
+    } catch {
+      /* LCP unsupported: the check below reports 0 and fails visibly */
+    }
+  });
+  const cdp = await mctx.newCDPSession(mpage);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 }).catch(() => {});
+  await mpage.goto(BASE + '/#/', { waitUntil: 'load' });
+  await mpage.waitForTimeout(2500);
+  const lcp = await mpage.evaluate(() => window.__lcp);
+  ok(
+    'mobile throttled first paint within budget',
+    lcp > 0 && lcp < MOBILE_LCP_BUDGET_MS,
+    `${Math.round(lcp)} ms LCP at 4x CPU throttle, 390x844 touch, budget ${MOBILE_LCP_BUDGET_MS} ms`
+  );
+  await mctx.close();
+}
+
 await browser.close();
 const bad = results.filter((r) => !r).length;
 console.log(`\nperf/lifecycle  ${results.length - bad}/${results.length} ok`);
+/* The budgets are enforced, not advisory (AC5D-2): a failed check fails CI.
+   The first version of this file had no exit at all, so every check - however
+   red - reported success to the workflow. Added 2026-12-18 with the Phase 5
+   budgets (P5-D9); baselines recorded in docs/release.md before enforcing. */
+process.exit(bad ? 1 : 0);

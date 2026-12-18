@@ -73,12 +73,21 @@ jobs:
           echo "SERVER_PID=$!" >> $GITHUB_ENV
           sleep 3
 
+      # Runs the SAME entry point as the standalone Simulation Health Audit
+      # workflow (tools/ci-run-audit.mjs, which serves the repo over its own
+      # Node server on AUDIT_PORT_LOCAL=4321 - 4311 stays the Python server
+      # for the other browser steps below). The two gates used to differ in
+      # server and URL while auditing the same commit; on d0e71f8 the
+      # standalone audit was green while this one failed 3/3 retries. Making
+      # the environments identical is an explicit acceptance criterion of the
+      # 2026-12-18 consultation, and it removes "which server served the
+      # modules" as a variable in the remount measurement.
       - name: Run simulation health audit
         run: |
           set -euo pipefail
           max=3
           for attempt in 1 2 3; do
-            if node tools/audit-sims.mjs http://localhost:4311; then
+            if AUDIT_PORT_LOCAL=4321 node tools/ci-run-audit.mjs; then
               exit 0
             fi
             if [ "$attempt" -lt "$max" ]; then

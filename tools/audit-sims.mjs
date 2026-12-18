@@ -277,7 +277,7 @@ function assertNoMountErrors(pg, id) {
  * Test-side instrumentation. Installed once per page, before app code.
  * ------------------------------------------------------------------ */
 const INSTRUMENT = `
-window.__h = { rafCalls: 0, glCalls: 0, sigChanges: 0, last: '', samples: 0, sampleTimer: 0, loopFns: new Set() };
+window.__h = { rafCalls: 0, glCalls: 0, sigChanges: 0, last: '', samples: 0, sampleTimer: 0, loopFns: new Set(), loopLast: new Map(), activeWindowMs: 300 };
 
 const raf = window.requestAnimationFrame.bind(window);
   /* rafCalls counts INVOCATIONS, which is a claim about the machine: on a slow
@@ -290,6 +290,27 @@ const raf = window.requestAnimationFrame.bind(window);
     window.__h.loopFns = window.__h.loopFns || new Set();
     return window.__h.loopFns.size;
   };
+  /* v2 (2026-12-18, after d0e71f8): identity counting still false-flagged heavy
+     sims on the 4A workflow - both windows "settled", yet the remount window
+     held +1/+2 identities that the baseline window did not. Those extra
+     identities were short-lived or late-registered helpers (router/animation
+     one-shots, loops whose registration lagged the mount), not duplicated
+     running loops - the true leak check ("unmount stops the loop") passed
+     every time. What the check actually asks is "is anything running twice",
+     so count identities that are TICKING RIGHT NOW: re-registered inside
+     activeWindowMs. One-shots and stopped loops drop out; a running loop is
+     counted; a leaked loop is counted on both sides of a correct teardown. */
+  window.__hActiveLoops = function () {
+    window.__h.loopLast = window.__h.loopLast || new Map();
+    const now = performance.now();
+    const w = window.__h.activeWindowMs || 300;
+    let n = 0;
+    window.__h.loopLast.forEach(function (t, cb) {
+      if (now - t > 10000) window.__h.loopLast.delete(cb); /* prune */
+      else if (now - t < w) n++;
+    });
+    return n;
+  };
   window.requestAnimationFrame = function (cb) {
     window.__h.rafCalls++;
     /* Defensive: the very first mount runs BEFORE anything calls __hReset, and
@@ -299,6 +320,8 @@ const raf = window.requestAnimationFrame.bind(window);
        simulation, as if it were the simulation's bug. It was the instrument's. */
     window.__h.loopFns = window.__h.loopFns || new Set();
     window.__h.loopFns.add(cb);
+    window.__h.loopLast = window.__h.loopLast || new Map();
+    window.__h.loopLast.set(cb, performance.now());
     return raf(cb);
   };
 
@@ -358,6 +381,7 @@ window.__hReset = function () {
     window.__h.sigChanges = 0; window.__h.last = ''; window.__h.rafCalls = 0; window.__h.glCalls = 0;
     window.__h.pixelSig = null; window.__h.readoutSig = '';
     window.__h.loopFns = new Set();   /* the loop set is per-measurement */
+    window.__h.loopLast = new Map();  /* active-loop timestamps too */
 };
 window.__hStart = function () {
   window.__hStop();
@@ -988,30 +1012,35 @@ async function runAudit() {
   await browser.close();
 }
 
-/* Loop-count measurement waits for the count to PLATEAU instead of using any
- * fixed window. The count is the number of distinct rAF callback identities
- * registered since the last reset. History of why fixed windows kept failing
- * healthy sims on slow runners:
- *   - 400 ms baseline vs 600 ms remount: the longer window could only ever
- *     see MORE identities, so a slow runner missed loop starts in the
- *     baseline and reported +1/+2 "added" (2026-12-17, several runs).
- *   - equal 600 ms windows: removed that bias but not the cold-start race -
- *     heavy three.js sims can take seconds to initialize on a loaded runner,
- *     so the COLD first mount had less initialization done inside 600 ms than
- *     the WARM remount, and healthy 3D sims still read as duplicating loops
- *     (commit 56c1892, 3/3 retry attempts; failures always the heavy 3D set:
- *     wave3d, efield3d, orbit3d, atoms-bohr, doppler, ncert9-echo,
- *     ncert11-rotation, ncert11-venturi, ktg-gas).
- * A plateau - the count unchanged across LOOP_PLATEAU_POLLS consecutive
- * polls, at least LOOP_MIN_SETTLE_MS into the measurement, bounded by
- * LOOP_MAX_MS - means both sides were read "once the sim finished starting",
- * on any machine speed. A measurement that never plateaus inside LOOP_MAX_MS
- * is flagged in the evidence as an initialization timeout, so it can never be
- * confused with a loop-count mismatch. */
+/* Loop-count measurement: count the loops that are TICKING RIGHT NOW, and
+ * wait for that count to PLATEAU. Three generations, each fixing what CI
+ * evidence exposed:
+ *   - v0, fixed windows (400 ms baseline vs 600 ms remount): the longer
+ *     window could only ever see MORE loop identities, so slow runners
+ *     reported +1/+2 "added" on healthy sims (2026-12-17, several runs).
+ *   - v1, equal settled windows (600 ms + plateau): removed the bias but not
+ *     the cold-start race - heavy three.js sims can take seconds to initialize
+ *     on a loaded runner, so the COLD first mount registered fewer identities
+ *     inside its window than the WARM remount (commit 56c1892 and d0e71f8,
+ *     3/3 retry attempts each; failures always the heavy set: wave3d, efield3d,
+ *     orbit3d, atoms-bohr, doppler, ktg-gas, standing, ncert9-echo,
+ *     ncert11-rotation/venturi). Both windows "settled", yet the remount
+ *     window held extra identities: short-lived one-shots (router/animation
+ *     helpers) and late registrations - not duplicated running loops. The
+ *     true leak check ("unmount stops the loop") passed every time.
+ *   - v2 (this): count ACTIVE ticking identities (__hActiveLoops: re-registered
+ *     within activeWindowMs) and require the plateau to be non-zero, so the
+ *     measurement waits for the sim's loops to actually start instead of
+ *     locking onto an initialization gap. One-shots drop out; a running loop
+ *     counts on both sides; a genuinely leaked loop counts on both sides of a
+ *     broken teardown and +1 flags it (fix-double-loop proves detection).
+ * A measurement that never reaches a non-zero plateau inside LOOP_MAX_MS is
+ * flagged in the evidence as unsettled, so an initialization timeout can never
+ * be confused with a loop-count mismatch. */
 const LOOP_POLL_MS = 150;
 const LOOP_PLATEAU_POLLS = 3; /* this many unchanged reads = settled */
 const LOOP_MIN_SETTLE_MS = 600; /* never accept a plateau before this long */
-const LOOP_MAX_MS = 4000; /* bounded: a hung measurement must not stall a run */
+const LOOP_MAX_MS = 6000; /* bounded: a hung measurement must not stall a run */
 
 async function measureLoopsSettled(page) {
   await page.evaluate(() => window.__hReset());
@@ -1022,8 +1051,10 @@ async function measureLoopsSettled(page) {
   let settled = false;
   while (Date.now() - t0 < LOOP_MAX_MS) {
     await page.waitForTimeout(LOOP_POLL_MS);
-    count = await page.evaluate(() => window.__hLoops());
-    if (count === prev) {
+    count = await page.evaluate(() => window.__hActiveLoops());
+    /* A zero plateau means "nothing ticking yet" - keep waiting (a slow cold
+       start registers its loops late); only a non-zero stable count settles. */
+    if (count > 0 && count === prev) {
       stable++;
       if (stable >= LOOP_PLATEAU_POLLS && Date.now() - t0 >= LOOP_MIN_SETTLE_MS) {
         settled = true;

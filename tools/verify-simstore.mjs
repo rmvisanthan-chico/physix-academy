@@ -154,7 +154,17 @@ ok('a simulation still runs when storage throws', blocked === true, String(block
 
 /* ---------- nothing regressed in the routes that host sims ---------- */
 await page.goto(`${BASE}/#/sims`, { waitUntil: 'networkidle' });
-await page.waitForTimeout(1200);
+/* Bounded, explicit catalogue wait (P5-D9c, phase5 blueprint §8.1). The old
+   fixed 1200 ms sleep was a race: under CI load the catalogue can render
+   slower, and the resulting "0 cards" failure read as a regression. Wait for
+   the condition itself, capped at 10 s. The catch keeps a timeout from
+   throwing: if the catalogue still has not rendered, the assertion below
+   fails with the real card count as evidence. */
+await page
+  .waitForFunction(() => document.querySelectorAll('#main .card').length > 5, {
+    timeout: 10000
+  })
+  .catch(() => {});
 const list = await page.evaluate(() => ({
   cards: document.querySelectorAll('#main .card').length,
   broken: /hit a problem|did not load/i.test(document.querySelector('#main')?.textContent || '')

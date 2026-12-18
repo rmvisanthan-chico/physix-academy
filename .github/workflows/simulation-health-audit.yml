@@ -45,6 +45,13 @@ on:
 # local ports, can interfere with each other's results. In-flight runs for the
 # same ref are queued rather than duplicated. Cancellation is explicit so a push
 # that supersedes a PR run actually stops it.
+#
+# RERUN TRAP - documented per phase5 blueprint §8.1(b), 2026-12-18 (P5-D9):
+# because the group is per-ref and cancel-in-progress is on, MANUALLY rerunning
+# an older failed run cancels the in-flight run of the newer commit that
+# supersedes it. The behaviour is deliberate for pushes (a superseded audit is
+# worthless), so the rule for humans and agents is: never rerun an old run
+# while a newer run is in flight - push a commit or wait for it instead.
 concurrency:
   group: sim-health-${{ github.ref }}
   cancel-in-progress: true
