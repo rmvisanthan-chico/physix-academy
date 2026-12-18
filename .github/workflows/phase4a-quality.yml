@@ -143,6 +143,14 @@ jobs:
       - name: Run mistakes verification
         run: node tools/verify-mistakes.mjs http://localhost:4311
 
+      # Sync module suite (Phase 4B, blueprint §21.3 - always-on CI):
+      # flag-off parity + sync-store on real Chromium IndexedDB + auth-client
+      # against a route-mocked SDK network. No backend, no secrets, no
+      # production backdoor: the flag is enabled only by a page.route
+      # override inside the test. Proven 26/26 locally on 2026-12-18.
+      - name: Run sync module verification
+        run: node tools/verify-sync-modules.mjs http://localhost:4311
+
       - name: Run accessibility audit
         run: node tools/audit-a11y.mjs http://localhost:4311
 

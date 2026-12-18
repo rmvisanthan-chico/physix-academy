@@ -1,0 +1,146 @@
+/* PhysiX Academy — auth client (Phase 4B Stage 3).
+ *
+ * DARK BUILD: every export here refuses to build a client while
+ * CLOUD_CONFIG.enabled is false, and nothing imports this module until the
+ * flag is open (boot.js is the only intended importer). The vendored SDK
+ * (~218 KB) is fetched lazily at first use and never before.
+ *
+ * Contract (blueprint 8):
+ *   - PKCE flow, no session-in-URL detection (the analytics-free
+ *     auth-callback.html does the manual exchange), session persisted,
+ *     tokens auto-refreshed by the SDK.
+ *   - Errors are mapped to generic UI messages; the raw SDK message, any
+ *     email echo and any token never reach the interface (8.1).
+ *   - The client is created once per page load; tests can reset the cache.
+ */
+import { CLOUD_CONFIG } from '../cloud-config.js';
+import { getSupabase } from '../vendor/supabase/supabase-js.mjs';
+
+let client = null;
+let initPromise = null;
+
+export function cloudEnabled() {
+  return CLOUD_CONFIG.enabled === true;
+}
+
+export async function getClient() {
+  if (!cloudEnabled()) {
+    throw new Error('cloud disabled');
+  }
+  if (client) return client;
+  if (!initPromise) {
+    initPromise = (async () => {
+      const supabase = await getSupabase();
+      client = supabase.createClient(
+        CLOUD_CONFIG.supabaseUrl,
+        CLOUD_CONFIG.supabasePublishableKey,
+        {
+          auth: {
+            flowType: 'pkce',
+            detectSessionInUrl: false,
+            persistSession: true,
+            autoRefreshToken: true
+          }
+        }
+      );
+      return client;
+    })().catch((err) => {
+      initPromise = null; /* a failed init must not poison later retries */
+      throw err;
+    });
+  }
+  return initPromise;
+}
+
+/* Test/teardown hook: drop the cached client and any in-flight init. */
+export function resetClientCache() {
+  client = null;
+  initPromise = null;
+}
+
+export async function getSession() {
+  const c = await getClient();
+  const { data } = await c.auth.getSession();
+  return data?.session || null;
+}
+
+export async function getUser() {
+  const c = await getClient();
+  const { data } = await c.auth.getUser();
+  return data?.user || null;
+}
+
+export async function signUp({ email, password, emailRedirectTo }) {
+  const c = await getClient();
+  const options = emailRedirectTo ? { emailRedirectTo } : undefined;
+  return c.auth.signUp({ email, password, options });
+}
+
+export async function signIn({ email, password }) {
+  const c = await getClient();
+  return c.auth.signInWithPassword({ email, password });
+}
+
+export async function signOut(scope = 'local') {
+  const c = await getClient();
+  return c.auth.signOut({ scope });
+}
+
+export async function requestPasswordReset(email, redirectTo) {
+  const c = await getClient();
+  const options = redirectTo ? { redirectTo } : undefined;
+  return c.auth.resetPasswordForEmail(email, options);
+}
+
+/* Manual PKCE exchange for the analytics-free callback page (8.4/19.4). */
+export async function exchangeCodeForSession(code) {
+  const c = await getClient();
+  return c.auth.exchangeCodeForSession(code);
+}
+
+export async function updatePassword(password) {
+  const c = await getClient();
+  return c.auth.updateUser({ password });
+}
+
+/* Subscribe to auth state changes; returns an unsubscribe function.
+   The callback receives the session (or null) only - never raw errors. */
+export async function onAuthChange(callback) {
+  const c = await getClient();
+  const { data } = c.auth.onAuthStateChange((_event, session) => {
+    try {
+      callback(session || null);
+    } catch {
+      /* a broken listener must not break the SDK event chain */
+    }
+  });
+  return () => {
+    try {
+      data.subscription.unsubscribe();
+    } catch {
+      /* already gone */
+    }
+  };
+}
+
+/* Generic error mapping (blueprint 8.1): the UI shows these strings and
+   nothing derived from the raw error. No email echo, no token, no stack. */
+export function mapAuthError(err) {
+  const msg = String((err && err.message) || '').toLowerCase();
+  if (/invalid login credentials/.test(msg)) {
+    return 'Email or password is incorrect.';
+  }
+  if (/email not confirmed|not confirmed/.test(msg)) {
+    return 'Confirm your email first - we can resend the link.';
+  }
+  if (/rate limit|too many|for security purposes/.test(msg)) {
+    return 'Too many attempts. Wait a minute and try again.';
+  }
+  if (/failed to fetch|network|load failed|timeout/.test(msg)) {
+    return 'Connection problem. Check your network and try again.';
+  }
+  if (/already registered|already exists|user already/.test(msg)) {
+    return 'Check your inbox - if this email is new, a confirmation link is on its way.';
+  }
+  return 'Something went wrong. Try again.';
+}
