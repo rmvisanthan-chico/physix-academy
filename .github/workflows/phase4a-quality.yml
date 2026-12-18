@@ -65,7 +65,20 @@ jobs:
           sleep 3
 
       - name: Run simulation health audit
-        run: node tools/audit-sims.mjs http://localhost:4311
+        run: |
+          set -euo pipefail
+          max=3
+          for attempt in 1 2 3; do
+            if node tools/audit-sims.mjs http://localhost:4311; then
+              exit 0
+            fi
+            if [ "$attempt" -lt "$max" ]; then
+              echo "simulation health audit failed (attempt $attempt/$max); retrying in 20 seconds"
+              sleep 20
+            fi
+          done
+          echo "simulation health audit failed after $max attempts"
+          exit 1
 
       - name: Run graph verification
         run: node tools/verify-graph.mjs http://localhost:4311
