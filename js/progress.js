@@ -11,6 +11,7 @@ import {
 } from './blocks.js';
 import { App } from './core.js';
 import { CURRICULUM } from './data-core.js';
+import { retentionReport } from './insight/retention.js';
 /* PhysiX Academy — Progress Dashboard */
 ('use strict');
 
@@ -65,6 +66,30 @@ export function viewProgress() {
   const recents = hist.slice(-8).reverse();
   const qById = {};
   QUIZ_BANK.forEach((q) => (qById[q.id] = q));
+
+  /* Memory check (Phase 5 Stage 2, P5-D6): the temporal lens over the same
+     local data the sections above show cumulatively. Computed fresh on every
+     render from Store.data - nothing persisted, nothing synced - so every
+     number is reproducible from the underlying learning history. Guests see
+     exactly the same thing; no account is involved, and recommendation() in
+     js/mastery.js is deliberately NOT wired to this. */
+  const mem = retentionReport(Store.data, Date.now());
+  const FRESH_DOT = {
+    fresh: '🟢',
+    review: '🟡',
+    stale: '🟠',
+    lost: '🔴',
+    'no-data': '⚪'
+  };
+  const TREND_ARROW = {
+    improving: '↑',
+    stable: '→',
+    declining: '↓',
+    insufficient: '–',
+    'no-data': '·'
+  };
+  const freshCounts = {};
+  for (const t of mem.topics) freshCounts[t.freshness] = (freshCounts[t.freshness] || 0) + 1;
 
   /* Optional profile. Signed out is the normal state and must read as a
      deliberate choice, not as a broken or missing field. */
@@ -160,6 +185,55 @@ export function viewProgress() {
         </div>`
           )
           .join('')}
+      </div>
+    </section>`
+        : ''
+    }
+
+    ${
+      mem.topics.length
+        ? `
+    <section class="sec">
+      <div class="sec-title"><h2>Memory check</h2><span class="chip plain">computed locally from your answers</span></div>
+      <div class="card" style="display:flex;gap:1.2rem;flex-wrap:wrap;align-items:center">
+        <div style="text-align:center;min-width:110px">
+          <div style="font-size:2rem;font-weight:700">${mem.overall.retentionIndex}</div>
+          <div class="small muted">Retention index</div>
+        </div>
+        <div style="flex:1;min-width:220px">
+          ${Object.entries(freshCounts)
+            .map(
+              ([f, n]) =>
+                `<span class="chip plain small">${FRESH_DOT[f] || ''} ${n} ${esc(f)}</span> `
+            )
+            .join('')}
+          <div class="small muted" style="margin-top:.4rem">How recently you last answered each topic — fresh, review, stale or lost. Trend per topic: ${Object.entries(
+            TREND_ARROW
+          )
+            .map(([k, v]) => v + ' ' + k)
+            .join(', ')}.</div>
+        </div>
+      </div>
+      ${
+        mem.weakest.length
+          ? `<div class="card bar-list" style="margin-top:1rem">
+          ${mem.weakest
+            .map(
+              (t) => `
+          <div class="bar-row">
+            <span class="bar-label">${esc(t.topic)}</span>
+            <div class="mini-bar"><div class="progress-fill${t.retentionScore < 50 ? ' low' : ''}" style="width:${t.retentionScore}%"></div></div>
+            <span class="small muted" title="accuracy ${t.pctAll}% over ${t.total} tries, trend ${t.trend}">${FRESH_DOT[t.freshness] || ''} ${t.pctAll}% ${TREND_ARROW[t.trend] || ''}</span>
+          </div>`
+            )
+            .join('')}
+        </div>`
+          : ''
+      }
+      <div class="stat-grid" style="grid-template-columns:1fr 1fr 1fr;margin-top:1rem">
+        <div class="card stat"><div class="sv">${mem.rhythm.activeDays7}/7</div><div class="sl">Active days (7d)</div></div>
+        <div class="card stat"><div class="sv">${mem.rhythm.activeDays30}/30</div><div class="sl">Active days (30d)</div></div>
+        <div class="card stat"><div class="sv">${mem.rhythm.minutes7}m</div><div class="sl">Minutes (7d) · ${esc(mem.rhythm.trend)}</div></div>
       </div>
     </section>`
         : ''
