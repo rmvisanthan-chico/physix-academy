@@ -142,9 +142,9 @@ CURRICULUM.push({
                 given: ['m=5, θ=37°, μ=0.3'],
                 concept: 'Down component vs max friction',
                 solution: ['mg sin37=30 N, f_max=μ mg cos37=12 N → slides'],
-                answer: 'Slides'
-              },
-              interp: 'Angle of repose tan⁻¹μ.'
+                answer: 'Slides',
+                interp: 'Angle of repose tan⁻¹μ.'
+              }
             },
             { sim: 'incline' },
             { revise: ['F_net=ma', 'Banking reduces friction need'] }

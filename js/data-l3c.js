@@ -133,7 +133,7 @@ import { CURRICULUM } from './data-core.js';
                   'Every 10 m ≈ one extra atmosphere — why divers need careful pressure equalisation.'
               }
             },
-            { sim: null },
+            { sim: 'buoyancy' },
             {
               mistakes: [
                 'Using object volume instead of SUBMERGED volume in buoyancy.',

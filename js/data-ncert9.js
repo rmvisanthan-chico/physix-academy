@@ -173,7 +173,7 @@ CURRICULUM.push({
                 interp: 'Convert km/h→m/s (÷3.6) first — most NCERT slips happen there.'
               }
             },
-            { sim: 'kinematics' },
+            { sim: 'kin1d' },
             {
               mistakes: [
                 'Forgetting km/h→m/s (÷3.6).',

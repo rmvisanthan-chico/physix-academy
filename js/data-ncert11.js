@@ -149,7 +149,7 @@ CURRICULUM.push({
                 interp: 'Highway boards are physics, not advice.'
               }
             },
-            { sim: 'kinematics' },
+            { sim: 'kin1d' },
             {
               mistakes: [
                 'Average speed vs velocity swapped when direction reverses.',

@@ -1,6 +1,6 @@
 import { $ } from './utils.js';
 import { Quiz } from './blocks.js';
-/* PhysiX Academy — Quiz Bank Part A: Levels 1 & 2 */
+/* PhysiX Academy — Quiz Bank Part A: Levels 1 & 2 + NCERT 9–10 additions */
 ('use strict');
 
 /* Question shape: {id, topic, difficulty, q, choices[4], answer(index), why} */
@@ -352,5 +352,102 @@ QUIZ_BANK.push(
     choices: ['Frequency changes', 'Speed changes', 'Colour changes', 'Energy vanishes'],
     answer: 1,
     why: 'Refraction comes from speed change between media; frequency stays fixed.'
+  }
+);
+
+/* NCERT 9–10 additions (2026-12-18): the eight questions the ncert9/ncert10
+   lessons have referenced since authoring (q-nc9-motion1, q-nc-light1/2,
+   q-nc-eye1, q-nc-elec1/2, q-nc-mag1/2) never existed in the bank, so those
+   quiz slots rendered empty. Each is grounded in the lesson that cites it:
+   equations of motion, n = c/v + Snell, Rayleigh scattering, R = V²/P +
+   commercial energy, generators, flux→EMF. Topics are existing bank topics so
+   the chapter↔topic bridge stays intact. */
+QUIZ_BANK.push(
+  {
+    id: 'q-nc9-motion1',
+    topic: 'kinematics',
+    difficulty: 'beginner',
+    q: 'A car starts from rest and accelerates uniformly at 2 m/s². Its speed after 5 s is:',
+    choices: ['5 m/s', '10 m/s', '25 m/s', '50 m/s'],
+    answer: 1,
+    why: 'For uniform acceleration v = u + at. With u = 0, a = 2 m/s² and t = 5 s: v = 10 m/s.'
+  },
+  {
+    id: 'q-nc-light1',
+    topic: 'light',
+    difficulty: 'intermediate',
+    q: 'The refractive index of water is 1.33. The speed of light in water is approximately:',
+    choices: ['4 × 10⁸ m/s', '3 × 10⁸ m/s', '2.26 × 10⁸ m/s', '1.33 × 10⁸ m/s'],
+    answer: 2,
+    why: 'n = c/v, so v = c/n = (3 × 10⁸)/1.33 ≈ 2.26 × 10⁸ m/s — light travels slower in an optically denser medium.'
+  },
+  {
+    id: 'q-nc-light2',
+    topic: 'light',
+    difficulty: 'beginner',
+    q: 'A ray of light falls on a glass slab along the normal. The angle of refraction is:',
+    choices: ['0°', '30°', '45°', '90°'],
+    answer: 0,
+    why: 'At normal incidence i = 0°; Snell’s law n₁ sin i = n₂ sin r gives sin r = 0, so r = 0° — the ray passes straight through.'
+  },
+  {
+    id: 'q-nc-eye1',
+    topic: 'optics',
+    difficulty: 'intermediate',
+    q: 'The sky appears blue primarily because air molecules:',
+    choices: [
+      'Reflect sunlight off dust particles',
+      'Scatter shorter wavelengths much more than longer ones',
+      'Refract red light toward the ground',
+      'Emit their own blue light'
+    ],
+    answer: 1,
+    why: 'Rayleigh scattering: intensity ∝ 1/λ⁴, so blue (≈450 nm) scatters several times more than red (≈650 nm); the eye is also less sensitive to violet, so the sky reads blue.'
+  },
+  {
+    id: 'q-nc-elec1',
+    topic: 'electricity',
+    difficulty: 'intermediate',
+    q: 'A bulb is rated 220 V, 60 W. Its resistance is approximately:',
+    choices: ['3.7 Ω', '807 Ω', '13 200 Ω', '0.27 Ω'],
+    answer: 1,
+    why: 'Household voltage is fixed, so use P = V²/R: R = V²/P = 220²/60 ≈ 807 Ω. The I²R form applies when the current is the fixed quantity.'
+  },
+  {
+    id: 'q-nc-elec2',
+    topic: 'electricity',
+    difficulty: 'beginner',
+    q: 'A 2 kW heater runs on 220 V for 3 hours. The energy it consumes is:',
+    choices: ['0.67 kWh', '6 kWh', '18 kWh', '6000 kWh'],
+    answer: 1,
+    why: 'E = Pt = 2 kW × 3 h = 6 kWh — bills are priced per kWh (1 kWh = 3.6 × 10⁶ J).'
+  },
+  {
+    id: 'q-nc-mag1',
+    topic: 'magnetism',
+    difficulty: 'beginner',
+    q: 'An electric generator converts:',
+    choices: [
+      'Electrical energy into mechanical energy',
+      'Mechanical energy into electrical energy',
+      'Heat directly into electricity',
+      'Light into electrical energy'
+    ],
+    answer: 1,
+    why: 'A generator spins a coil in a magnetic field — mechanical in, induced current out (Fleming’s right hand gives the direction). A motor runs the conversion the other way.'
+  },
+  {
+    id: 'q-nc-mag2',
+    topic: 'em-induction',
+    difficulty: 'beginner',
+    q: 'An EMF is induced in a coil only when the magnetic flux through it:',
+    choices: [
+      'Is very strong',
+      'Is exactly zero',
+      'Changes with time',
+      'Points along the coil’s axis'
+    ],
+    answer: 2,
+    why: 'Electromagnetic induction needs a CHANGING flux: a steady flux, however strong, induces no EMF. The faster the change, the larger the induced EMF.'
   }
 );
