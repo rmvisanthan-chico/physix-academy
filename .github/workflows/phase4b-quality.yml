@@ -198,14 +198,35 @@ jobs:
           fi
 
           # Local demo keys only - the CLI's own defaults, safe in CI, never
-          # production credentials (blueprint §22.2). The test files accept
-          # both key naming schemes.
+          # production credentials (blueprint §22.2). The CLI renamed some
+          # status outputs across major versions; accept every documented
+          # alias. Values are NEVER printed (blueprint §22.2): on failure the
+          # step lists variable NAMES only.
           eval "$(supabase status -o env)"
-          export SUPABASE_URL="${API_URL}"
+          export SUPABASE_URL="${SUPABASE_URL:-${API_URL:-}}"
+          export SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY:-${ANON_KEY:-${SUPABASE_PUBLISHABLE_KEY:-}}}"
+          export SUPABASE_SERVICE_ROLE_KEY="${SUPABASE_SERVICE_ROLE_KEY:-${SERVICE_ROLE_KEY:-${SUPABASE_SECRET_KEY:-}}}"
+          if [ -z "${SUPABASE_URL}" ] || [ -z "${SUPABASE_ANON_KEY}" ] || [ -z "${SUPABASE_SERVICE_ROLE_KEY}" ]; then
+            echo '::error title=env mapping::could not resolve SUPABASE_URL / anon / service keys from "supabase status -o env"' >&2
+            echo 'available variable NAMES (values never printed):' >&2
+            supabase status -o env | cut -d= -f1 >&2
+            kill ${FN_PID} 2>/dev/null || true
+            exit 1
+          fi
+
           node --test tests/integration/authz.test.mjs \
                        tests/integration/delete-account.test.mjs \
-                       tests/integration/classroom.test.mjs
-          TEST_EXIT=$?
+                       tests/integration/classroom.test.mjs | tee /tmp/test-out.txt
+          TEST_EXIT=${PIPESTATUS[0]}
+
+          # A green job over SKIPPED tests is a false signal - the first
+          # backend-local run proved it (32 skips from an unmapped env, job
+          # "green"). Skipping is a dev convenience; in CI it is a failure.
+          if grep -qE '^# skipped [1-9]' /tmp/test-out.txt; then
+            echo '::error title=skipped tests::integration tests were skipped in CI - the stack or the env mapping failed' >&2
+            TEST_EXIT=1
+          fi
+          grep -E '^# (tests|pass|fail|skipped)' /tmp/test-out.txt || true
 
           kill ${FN_PID} 2>/dev/null || true
           exit ${TEST_EXIT}
