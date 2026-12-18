@@ -3179,3 +3179,108 @@ input[type='range'] {
   padding: 0.7rem 0.9rem;
   margin: 0.7rem 0.2rem 0;
 }
+
+/* ---------- account view (Phase 4B, dark build) ---------- */
+.acct-tabs {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--card-brd);
+  margin-bottom: 1.1rem;
+  flex-wrap: wrap;
+}
+.acct-tabs button {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--txt3);
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.55rem 0.8rem;
+  cursor: pointer;
+}
+.acct-tabs button[aria-selected='true'] {
+  color: var(--txt);
+  border-bottom-color: var(--acc);
+}
+.acct-tabs button:focus-visible {
+  outline: 2px solid var(--acc2);
+  outline-offset: -2px;
+}
+.acct-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 0.9rem;
+}
+.acct-field label {
+  font-size: 0.85rem;
+  color: var(--txt2);
+}
+.acct-field input {
+  font: inherit;
+  color: var(--txt);
+  background: var(--bg2, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--card-brd);
+  border-radius: 9px;
+  padding: 0.55rem 0.7rem;
+  width: 100%;
+  max-width: 340px;
+}
+.acct-field input:focus-visible {
+  outline: 2px solid var(--acc2);
+  outline-offset: 1px;
+}
+.acct-pw-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.acct-pw-toggle {
+  background: none;
+  border: 1px solid var(--card-brd);
+  border-radius: 8px;
+  color: var(--txt3);
+  font: inherit;
+  font-size: 0.78rem;
+  padding: 0.3rem 0.6rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.acct-pw-toggle:focus-visible {
+  outline: 2px solid var(--acc2);
+  outline-offset: 1px;
+}
+.acct-error {
+  color: #fda4af;
+  font-size: 0.85rem;
+  margin: 0 0 0.8rem;
+}
+:root[data-theme='light'] .acct-error {
+  color: #be123c;
+}
+.acct-link {
+  background: none;
+  border: none;
+  color: var(--acc2);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 0 0.2rem;
+}
+.acct-link:focus-visible {
+  outline: 2px solid var(--acc2);
+  outline-offset: 1px;
+}
+.acct-sent {
+  background: var(--acc-soft);
+  border: 1px solid var(--card-brd);
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+  line-height: 1.5;
+}
+.acct-note {
+  border-left: 3px solid var(--acc);
+}
+.acct-recovery {
+  border-left: 3px solid var(--acc2);
+}

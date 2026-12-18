@@ -127,6 +127,12 @@ export async function onAuthChange(callback) {
    nothing derived from the raw error. No email echo, no token, no stack. */
 export function mapAuthError(err) {
   const msg = String((err && err.message) || '').toLowerCase();
+  /* PKCE links only work in the browser that started the flow - the
+     single-use code verifier never leaves that device. Saying so helps
+     without revealing anything about the account. */
+  if (/verifier not found|code verifier/.test(msg)) {
+    return 'Open this link in the same browser where you started — the secure link only works there.';
+  }
   if (/invalid login credentials/.test(msg)) {
     return 'Email or password is incorrect.';
   }

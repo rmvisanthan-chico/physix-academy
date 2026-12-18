@@ -19,6 +19,19 @@
  *   3. auth-client       - mocked SDK network: client creation, sign-in
  *      success + session, generic error mapping for invalid credentials,
  *      sign-up, auth-change events, sign-out.
+ *   4. sync engine       - mocked RPC cycles: debounced push, conflict
+ *      merge + retry, missing-row migration state, error backoff,
+ *      initial pull-only cycle.
+ *   5. account route     - flag off: #/account renders the static
+ *      local-only page; no sync module, bundle or cloud origin is ever
+ *      fetched.
+ *   6. auth-callback     - mocked PKCE: recovery link exchanges, sets
+ *      the flag, strips the query and lands on the account view; the
+ *      callback phase makes no analytics request and never carries the
+ *      code in a URL; bad/missing codes fail friendly without leakage.
+ *   7. account views     - mocked SDK: signed-out forms, generic errors
+ *      with no email echo, masked identity + reveal, recovery form,
+ *      sync now, sign out, reset cooldown and inbox confirmations.
  *
  * RUN:  node tools/verify-sync-modules.mjs [http://127.0.0.1:4311]
  * Env:  PW_CHANNEL (default chrome; CI sets chromium), NODE_PATH for the
@@ -122,6 +135,26 @@ async function watch(page) {
 const MOCK_ACCOUNT_ID = '11111111-1111-1111-1111-111111111111';
 const HX = 'cd'.repeat(32);
 const HY = 'ef'.repeat(32);
+
+/* Manual polling, NOT page.waitForFunction: this Playwright version
+   resolves waitForFunction on the first poll when the predicate is
+   async - the returned PROMISE is itself truthy - so async conditions
+   "passed" instantly, assertions ran early, and context.close() killed
+   pending debounced cycles before they fired (the 2026-12-18 4a
+   mystery: engine correct, harness lying). page.evaluate awaits the
+   promise properly; poll until the deadline. */
+const waitUntil = async (page, fn, arg, timeout) => {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    const hit = await page
+      .evaluate(fn, arg)
+      .then((v) => !!v)
+      .catch(() => false);
+    if (hit) return true;
+    await page.waitForTimeout(500);
+  }
+  return false;
+};
 
 /* A full mocked environment for one engine scenario: flag-on config
    override, mocked auth, mocked sync RPC whose responses are driven by the
@@ -296,7 +329,7 @@ try {
       if (!IGNORED_URL.test(u) && forbiddenAppRequest(u)) touched.push(u);
     });
 
-    for (const route of ['/#/', '/#/learn', '/#/progress', '/#/sims']) {
+    for (const route of ['/#/', '/#/learn', '/#/progress', '/#/sims', '/#/account']) {
       await page.goto(BASE + route, { waitUntil: 'networkidle' });
       await page.waitForTimeout(400);
     }
@@ -532,26 +565,6 @@ try {
         const store = await import('/js/sync/sync-store.js');
         return store.getState();
       });
-    /* Manual polling, NOT page.waitForFunction: this Playwright version
-       resolves waitForFunction on the first poll when the predicate is
-       async - the returned PROMISE is itself truthy - so async conditions
-       "passed" instantly, assertions ran early, and context.close() killed
-       pending debounced cycles before they fired (the 2026-12-18 4a
-       mystery: engine correct, harness lying). page.evaluate awaits the
-       promise properly; poll until the deadline. */
-    const waitUntil = async (page, fn, arg, timeout) => {
-      const deadline = Date.now() + timeout;
-      while (Date.now() < deadline) {
-        const hit = await page
-          .evaluate(fn, arg)
-          .then((v) => !!v)
-          .catch(() => false);
-        if (hit) return true;
-        await page.waitForTimeout(500);
-      }
-      return false;
-    };
-
     /* 4a. happy push */
     {
       const env = await engineEnv('ok');
@@ -753,6 +766,431 @@ try {
       await env.context.close();
     }
   }
+
+  /* ============ SUITE 5: #/account flag-off local-only page ============ */
+  console.log('\n== 5. #/account route — flag-off local-only page ==');
+  {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const errs = await watch(page);
+    const touched = [];
+    const syncModules = [];
+    page.on('request', (r) => {
+      const u = r.url();
+      if (IGNORED_URL.test(u)) return;
+      if (forbiddenAppRequest(u)) touched.push(u);
+      if (u.includes('/js/sync/')) syncModules.push(u);
+    });
+
+    await page.goto(BASE + '/#/account', { waitUntil: 'networkidle' });
+    await page.waitForTimeout(400);
+
+    const text = await page.evaluate(
+      () => (document.querySelector('#main .wrap') || document.body).textContent
+    );
+    ok('the local-only explanation renders', /Cloud accounts are not live yet/.test(text));
+    ok(
+      'no cloud or API request on the route',
+      touched.length === 0,
+      touched.slice(0, 3).join(' | ')
+    );
+    ok(
+      'no js/sync module is fetched',
+      syncModules.length === 0,
+      syncModules.slice(0, 3).join(' | ')
+    );
+    ok('no console errors on the route', errs.length === 0, errs.slice(0, 2).join(' | '));
+
+    await context.close();
+  }
+
+  /* ================= SUITE 6: auth-callback page ================= */
+  console.log('\n== 6. auth-callback page — mocked PKCE ==');
+  {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const errs = await watch(page);
+    /* context-level so EVERY page (callback + post-redirect app) sees
+       the mocked flag; the signup branch matters because the PKCE code
+       verifier is stored when the sign-up request is made (probe
+       2026-12-18: exchangeCodeForSession refuses without it). */
+    await context.route('**/js/cloud-config.js', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'text/javascript; charset=utf-8',
+        body: MOCK_CONFIG
+      })
+    );
+    let exchanges = 0;
+    let lastExchangePost = '';
+    await context.route(
+      (url) => url.hostname === 'mock.supabase.co',
+      async (route) => {
+        const req = route.request();
+        const url = req.url();
+        if (url.includes('/auth/v1/token')) {
+          exchanges++;
+          lastExchangePost = req.postData() || '';
+          if (lastExchangePost.includes('badcode')) {
+            await route.fulfill({
+              status: 400,
+              contentType: 'application/json',
+              body: JSON.stringify({
+                code: 400,
+                error_code: 'otp_expired',
+                msg: 'Auth code invalid'
+              })
+            });
+            return;
+          }
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(tokenResponse())
+          });
+          return;
+        }
+        if (url.includes('/auth/v1/signup')) {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ user: mockUser })
+          });
+          return;
+        }
+        if (url.includes('/rest/v1/rpc/sync_progress')) {
+          const body = JSON.parse(req.postData() || '{}');
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              status: 'ok',
+              revision: body.p_base_revision || 1,
+              section_hashes: body.p_base_hashes || {},
+              updated_at: '2026-01-01T00:00:00Z'
+            })
+          });
+          return;
+        }
+        await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+      }
+    );
+
+    /* Request log split at the redirect document: everything before the
+       main-frame navigation to BASE+'/' belongs to the callback page.
+       The window is reset right before the callback navigation so the
+       earlier app load does not pollute the phase. */
+    const reqLog = [];
+    let callbackPhase = null;
+    page.on('request', (r) => {
+      const u = r.url();
+      reqLog.push(u);
+      if (
+        callbackPhase === null &&
+        r.isNavigationRequest() &&
+        r.frame() === page.mainFrame() &&
+        u.split('#')[0] === BASE + '/'
+      ) {
+        callbackPhase = reqLog.slice();
+      }
+    });
+
+    /* 6a. the real flow: sign up in the app (this stores the PKCE code
+       verifier), then follow the email link */
+    await page.goto(BASE + '/#/account', { waitUntil: 'networkidle' });
+    const signupTab = await waitUntil(
+      page,
+      () => !!document.getElementById('tab-signup'),
+      null,
+      20000
+    );
+    ok('the account route renders with the mocked flag', signupTab);
+    await page.click('#tab-signup');
+    await page.fill('#acct-su-email', 'confirm@example.com');
+    await page.fill('#acct-su-pw', 'longenoughpassword');
+    await page.click('#acct-su-btn');
+    const signupDone = await waitUntil(
+      page,
+      () => /Check your inbox/.test(document.body.textContent || ''),
+      null,
+      20000
+    );
+    ok('the sign-up form confirms to the inbox', signupDone);
+
+    reqLog.length = 0; /* the phase window starts at the callback visit */
+    await page.goto(BASE + '/auth-callback.html?code=goodcode&flow=recovery', {
+      waitUntil: 'domcontentloaded'
+    });
+    const landed = await page
+      .waitForURL(/#\/account/, { timeout: 20000 })
+      .then(() => true)
+      .catch(() => false);
+    ok('the recovery link lands on #/account', landed, page.url());
+    ok('the query string is gone from the URL', !page.url().includes('code='), page.url());
+    ok('the PKCE code was exchanged once', exchanges === 1, String(exchanges));
+    ok('the exchange carried the code', lastExchangePost.includes('goodcode'));
+    const flag = await page.evaluate(() => window.sessionStorage.getItem('physix-auth-flow'));
+    ok('the recovery flag is set for the account view', flag === 'recovery', String(flag));
+
+    const phase = callbackPhase || [];
+    ok('the callback phase was observed', callbackPhase !== null);
+    ok(
+      'no analytics request during the callback phase',
+      !phase.some((u) => /_vercel\/|googletagmanager|google-analytics/i.test(u)),
+      phase
+        .filter((u) => /_vercel\/|googletagmanager|google-analytics/i.test(u))
+        .slice(0, 2)
+        .join(' | ')
+    );
+    /* the landing document itself obviously carries the code - that is
+       how email links arrive. What must NEVER happen: any other request
+       (analytics, third party, redirect chain) seeing it. */
+    ok(
+      'no URL besides the landing document carries the code',
+      !phase.some((u) => u.includes('code=') && !u.startsWith(BASE + '/auth-callback.html')),
+      phase
+        .filter((u) => u.includes('code=') && !u.startsWith(BASE + '/auth-callback.html'))
+        .slice(0, 2)
+        .join(' | ')
+    );
+    /* Module-presence is NOT asserted here: the callback page's modules
+       were just fetched by the #/account app in this same context, so
+       the browser serves them from cache and the request events do not
+       all fire (observed 2026-12-18). What matters is origin purity -
+       nothing third-party - and that the SDK demonstrably ran, which
+       the successful exchange above already proves. */
+    ok(
+      'the callback phase touched only the app origin and the mocked API',
+      phase.every((u) => u.startsWith(BASE) || u.startsWith('https://mock.supabase.co')),
+      phase
+        .filter((u) => !u.startsWith(BASE) && !u.startsWith('https://mock.supabase.co'))
+        .slice(0, 2)
+        .join(' | ')
+    );
+
+    /* end to end: the account view shows the recovery form */
+    const recForm = await page
+      .waitForSelector('#acct-recover', { timeout: 20000 })
+      .then(() => true)
+      .catch(() => false);
+    ok('the account view opens the set-new-password form', recForm);
+    ok('no console errors in the callback flow', errs.length === 0, errs.slice(0, 2).join(' | '));
+
+    /* 6b. an expired code fails friendly, without leaking */
+    const page2 = await context.newPage();
+    const errs2 = await watch(page2);
+    await page2.goto(BASE + '/#/', { waitUntil: 'networkidle' });
+    /* a fresh verifier for this page's exchange attempt */
+    await page2.evaluate(async () => {
+      const ac = await import('/js/sync/auth-client.js');
+      await ac.signUp({ email: 'expired@example.com', password: 'longenoughpassword' });
+    });
+    await page2.goto(BASE + '/auth-callback.html?code=badcode&flow=confirm', {
+      waitUntil: 'domcontentloaded'
+    });
+    const errShown = await page2
+      .waitForSelector('#cb-error:not([hidden])', { timeout: 15000 })
+      .then(() => true)
+      .catch(() => false);
+    ok('an expired link shows a friendly error', errShown);
+    const errText = await page2.evaluate(
+      () =>
+        document.getElementById('cb-error').textContent +
+        ' ' +
+        document.getElementById('cb-status').textContent
+    );
+    ok(
+      'the error leaks no code detail',
+      !/badcode/.test(errText) && !/otp_expired/.test(errText),
+      errText.slice(0, 80)
+    );
+    ok('the error offers a way back', await page2.isVisible('#cb-back'));
+    ok('the failed callback URL is stripped too', !page2.url().includes('code='), page2.url());
+    ok(
+      'no console errors in the failed callback',
+      errs2.length === 0,
+      errs2.slice(0, 2).join(' | ')
+    );
+
+    /* 6c. a bare visit (no code) never touches the network */
+    const page3 = await context.newPage();
+    const before = exchanges;
+    await page3.goto(BASE + '/auth-callback.html', { waitUntil: 'domcontentloaded' });
+    const invalid = await page3
+      .waitForSelector('#cb-error:not([hidden])', { timeout: 10000 })
+      .then(() => true)
+      .catch(() => false);
+    ok('a link without a code is rejected', invalid);
+    ok('no exchange happens without a code', exchanges === before, String(exchanges));
+
+    await context.close();
+  }
+
+  /* ================= SUITE 7: account views ================= */
+  console.log('\n== 7. account views — mocked SDK ==');
+  {
+    const env = await engineEnv('ok');
+    const page = env.page;
+
+    /* navigate to the account route through the real router */
+    await page.evaluate(() => {
+      window.location.hash = '#/account';
+    });
+    const formsSeen = await waitUntil(
+      page,
+      () => !!document.getElementById('tab-signin'),
+      null,
+      20000
+    );
+    ok('the signed-out forms render on #/account', formsSeen);
+
+    /* failed sign-in: generic error, no email echo */
+    await page.fill('#acct-si-email', 'bad@example.com');
+    await page.fill('#acct-si-pw', 'wrongpassword123');
+    await page.click('#acct-si-btn');
+    const errSeen = await waitUntil(
+      page,
+      () => {
+        const el = document.getElementById('acct-si-err');
+        return !!(el && !el.hidden);
+      },
+      null,
+      20000
+    );
+    ok('a failed sign-in shows an error', errSeen);
+    const errText = errSeen ? await page.textContent('#acct-si-err') : '';
+    ok(
+      'the error is generic and echoes no email',
+      /incorrect/i.test(errText || '') && !/bad@example\.com/.test(errText || ''),
+      (errText || '').slice(0, 70)
+    );
+
+    /* successful sign-in: signed-in panel. NB: the mock rejects by EMAIL
+       (bad@example.com), so the address must be swapped back - reusing
+       the failed address with a good password fails identically. */
+    await page.fill('#acct-si-email', 'test@example.com');
+    await page.fill('#acct-si-pw', 'goodpassword123');
+    await page.click('#acct-si-btn');
+    const panelSeen = await waitUntil(
+      page,
+      () => !!document.getElementById('acct-signout'),
+      null,
+      25000
+    );
+    ok('sign-in renders the signed-in panel', panelSeen);
+    const masked = panelSeen ? await page.textContent('#acct-email-masked') : '';
+    ok(
+      'the identity is masked by default',
+      /•••/.test(masked || '') && !/test@example\.com/.test(masked || ''),
+      (masked || '').slice(0, 40)
+    );
+    if (panelSeen) {
+      await page.click('#acct-email-reveal');
+      const revealed = panelSeen ? await page.textContent('#acct-email-masked') : '';
+      ok('reveal shows the full address', revealed === 'test@example.com', String(revealed));
+
+      /* sync now settles the status line */
+      await page.click('#acct-sync-now');
+      const settled = await waitUntil(
+        page,
+        () => /[✓·]/.test(document.getElementById('acct-status-line')?.textContent || ''),
+        null,
+        25000
+      );
+      ok('sync now settles the status line', settled);
+
+      /* recovery flag opens the set-new-password form, and is consumed */
+      await page.evaluate(() => {
+        window.sessionStorage.setItem('physix-auth-flow', 'recovery');
+        window.location.hash = '#/';
+      });
+      await page.evaluate(() => {
+        window.location.hash = '#/account';
+      });
+      const recSeen = await waitUntil(
+        page,
+        () => !!document.getElementById('acct-recover'),
+        null,
+        25000
+      );
+      ok('the recovery flag opens the new-password form', recSeen);
+      if (recSeen) {
+        await page.fill('#acct-rp-pw', 'brandnewpassword1');
+        await page.click('#acct-rp-btn');
+        const recGone = await waitUntil(
+          page,
+          () => !document.getElementById('acct-recover'),
+          null,
+          25000
+        );
+        ok('updating the password closes the recovery form', recGone);
+        const flagGone = await page.evaluate(() =>
+          window.sessionStorage.getItem('physix-auth-flow')
+        );
+        ok('the recovery flag is consumed', flagGone === null, String(flagGone));
+      }
+
+      /* sign out returns to the forms */
+      page.on('dialog', (d) => d.accept());
+      await page.click('#acct-signout');
+      const backToForms = await waitUntil(
+        page,
+        () => !!document.getElementById('tab-signin'),
+        null,
+        25000
+      );
+      ok('sign-out returns to the signed-out forms', backToForms);
+
+      /* reset: generic message for any address + cooldown that survives
+         re-navigation (sessionStorage-backed) */
+      await page.click('#tab-reset');
+      await page.fill('#acct-rs-email', 'whoever@example.com');
+      await page.click('#acct-rs-btn');
+      const sentSeen = await waitUntil(
+        page,
+        () => /reset link is on its way/.test(document.body.textContent || ''),
+        null,
+        20000
+      );
+      ok('the reset shows the same message for any address', sentSeen);
+      await page.evaluate(() => {
+        window.location.hash = '#/';
+      });
+      await page.evaluate(() => {
+        window.location.hash = '#/account';
+      });
+      const cooling = await waitUntil(
+        page,
+        () => {
+          const b = document.getElementById('acct-rs-btn');
+          return !!b && b.disabled && /Wait \d+s/.test(b.textContent || '');
+        },
+        null,
+        20000
+      );
+      ok('the reset cooldown survives re-navigation', cooling);
+
+      /* sign-up: inbox confirmation regardless of the address */
+      await page.click('#tab-signup');
+      await page.fill('#acct-su-email', 'fresh@example.com');
+      await page.fill('#acct-su-pw', 'longenoughpassword');
+      await page.click('#acct-su-btn');
+      const inbox = await waitUntil(
+        page,
+        () => /Check your inbox/.test(document.body.textContent || ''),
+        null,
+        20000
+      );
+      ok('sign-up always shows the inbox confirmation', inbox);
+    }
+
+    ok(
+      'no console errors in the account suite',
+      env.errs.length === 0,
+      env.errs.slice(0, 2).join(' | ')
+    );
+    await env.context.close();
+  }
 } finally {
   await browser.close();
 }
@@ -764,4 +1202,7 @@ if (failed.length) {
   failed.forEach((f) => console.log(`  ${f.name}`));
   process.exit(1);
 }
-console.log('Flag-off parity, IndexedDB store and mocked auth flows all verified.');
+console.log(
+  'Flag-off parity, IndexedDB store, mocked auth, engine cycles, ' +
+    'callback page and account views all verified.'
+);

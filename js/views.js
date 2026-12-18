@@ -229,6 +229,21 @@ export async function route() {
           viewMistakes();
           nav = 'mistakes';
           break;
+        case 'account': {
+          /* Phase 4B dark build: the flag decides everything about this
+             route. Off - a static local-only page, one tiny same-origin
+             config module, zero cloud requests (19.3 step 2). On - the
+             full account view, imported lazily with the sync stack. */
+          const { CLOUD_CONFIG } = await import('./cloud-config.js');
+          if (!CLOUD_CONFIG.enabled) {
+            viewAccountLocal();
+          } else {
+            const { renderAccount } = await import('./sync/views-account.js');
+            await renderAccount();
+          }
+          nav = 'account';
+          break;
+        }
         case 'support':
           viewSupport();
           nav = '';
@@ -756,6 +771,32 @@ function viewTopics() {
 /* ---------------- Support ---------------- */
 const UPI_ID = '9489627927@fam';
 const UPI_URI = 'upi://pay?pa=' + UPI_ID + '&pn=PhysiX%20Academy&cu=INR';
+
+/* Phase 4B dark build (19.3 step 2): the flag-off #/account page. Pure
+   static markup - no imports beyond the router's own flag check, no
+   network, no behaviour difference from any other Phase 4A page. */
+function viewAccountLocal() {
+  App.el.innerHTML = `
+  <div class="wrap wrap-narrow">
+    <div class="page-head"><h1>Account</h1>
+      <p class="sub">Cloud accounts are not live yet — and you don't need one.
+        Everything you do here already saves itself in this browser.</p></div>
+
+    <div class="card">
+      <h3 style="margin-top:0">What already works, no account needed</h3>
+      <ul class="muted" style="margin:.4rem 0 0;padding-left:1.2rem">
+        <li>Progress, notes, streaks and achievements save automatically</li>
+        <li>Everything works offline, on any device you use</li>
+        <li>No ads, no tracking of your learning</li>
+      </ul>
+      <h3>When accounts arrive</h3>
+      <p class="muted" style="margin:.4rem 0 0">An optional account will let you sync
+        progress across your own devices. It will stay optional — this page
+        will keep working exactly as it does today without one.</p>
+      <p style="margin:1rem 0 0"><a class="btn" href="#/progress">See your progress</a></p>
+    </div>
+  </div>`;
+}
 
 function viewSupport() {
   App.el.innerHTML = `

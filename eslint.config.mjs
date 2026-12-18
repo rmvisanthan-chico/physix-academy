@@ -23,6 +23,7 @@ export default [
         cancelAnimationFrame: 'readonly',
         fetch: 'readonly',
         URL: 'readonly',
+        URLSearchParams: 'readonly',
         MutationObserver: 'readonly',
         setTimeout: 'readonly',
         clearTimeout: 'readonly',

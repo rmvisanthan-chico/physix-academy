@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>One moment — PhysiX Academy</title>
+    <!--
+      Analytics-free PKCE callback (blueprint 8.4 / 19.4). This page
+      deliberately loads NO analytics, NO third-party scripts and NO
+      shared stylesheet: only its own module and the inline styles
+      below. Email confirmation and password-recovery links land here,
+      the single-use code is exchanged and stripped, then the visitor is
+      forwarded to /#/account. Do not add anything to this head.
+    -->
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #0b1020;
+        --card: #131a2e;
+        --brd: rgba(255, 255, 255, 0.09);
+        --txt: #e8edf7;
+        --txt2: #9fb0cd;
+        --acc: #6d5df6;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #f4f6fb;
+          --card: #ffffff;
+          --brd: rgba(15, 23, 42, 0.12);
+          --txt: #101828;
+          --txt2: #475569;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--bg);
+        color: var(--txt);
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        padding: 1rem;
+      }
+      .cb-card {
+        background: var(--card);
+        border: 1px solid var(--brd);
+        border-radius: 14px;
+        padding: 2rem 1.6rem;
+        max-width: 420px;
+        width: 100%;
+        text-align: center;
+      }
+      .cb-brand {
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        margin: 0 0 1rem;
+        font-size: 1.05rem;
+      }
+      .cb-brand span {
+        color: var(--acc);
+      }
+      #cb-status {
+        margin: 0;
+        color: var(--txt2);
+        line-height: 1.5;
+      }
+      #cb-error {
+        margin: 0.8rem 0 0;
+        color: var(--txt);
+        line-height: 1.5;
+      }
+      #cb-back {
+        display: inline-block;
+        margin-top: 1.1rem;
+        padding: 0.5rem 1rem;
+        border-radius: 9px;
+        background: var(--acc);
+        color: #fff;
+        text-decoration: none;
+        font-size: 0.9rem;
+      }
+      #cb-back:focus-visible {
+        outline: 2px solid var(--txt);
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="cb-card" aria-live="polite">
+      <p class="cb-brand">PhysiX <span>Academy</span></p>
+      <p id="cb-status">Completing sign-in…</p>
+      <p id="cb-error" hidden></p>
+      <a id="cb-back" href="/#/account" hidden>Back to the account page</a>
+    </main>
+    <noscript>
+      <p style="text-align: center">
+        This page needs JavaScript to finish signing you in. You can also go straight to
+        <a href="/#/account">the account page</a>.
+      </p>
+    </noscript>
+    <script type="module" src="/js/auth-callback.js"></script>
+  </body>
+</html>
