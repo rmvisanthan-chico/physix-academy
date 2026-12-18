@@ -166,7 +166,18 @@ jobs:
       - name: Start the local Supabase stack
         run: |
           set -euo pipefail
-          supabase start
+          # Runners can be reused, and a zombie stack from an earlier job
+          # can hold a published port (2026-12-18: inbucket 54324 "address
+          # already in use" failed an otherwise-good commit). Clean any
+          # leftover stack first; on failure clean harder and retry once.
+          supabase stop --no-backup >/dev/null 2>&1 || supabase stop >/dev/null 2>&1 || true
+          if ! supabase start; then
+            echo '::warning title=stack::first start failed - cleaning and retrying once'
+            supabase stop --no-backup >/dev/null 2>&1 || true
+            docker ps -aq --filter "name=supabase_" | xargs -r docker rm -f >/dev/null 2>&1 || true
+            sleep 5
+            supabase start
+          fi
           supabase status
 
       - name: Apply migrations (db reset)
