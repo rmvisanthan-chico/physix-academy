@@ -96,7 +96,19 @@ async function seed(page, fn) {
 
 const goDash = async (page) => {
   await page.goto(`${BASE}/#/dashboard`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(900);
+  /* Bounded, explicit wait for the routed view to render - every app page
+     roots at #main .wrap. The earlier fixed 900 ms sleep was a race under CI
+     load: the eager module graph (three.js, all data files, the router) can
+     take longer to boot, and the text reads then saw an unrendered page -
+     the 'repeated mistakes' check flaked on c0f8a8e while identical code
+     passed the two commits before it and 4/4 local runs. Capped at 10 s; the
+     catch keeps a timeout from throwing so the assertions below still report
+     with real evidence. A short settle follows for the post-hydration
+     re-render (Store.ready() reconciling IndexedDB). */
+  await page
+    .waitForFunction(() => !!document.querySelector('#main .wrap'), { timeout: 10000 })
+    .catch(() => {});
+  await page.waitForTimeout(400);
 };
 
 /* ---------- 1. NEW STUDENT ---------- */
