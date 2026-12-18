@@ -1,0 +1,243 @@
+# Phase 4B Quality Check (CI gate)
+#
+# The independent gate for the cloud-sync program, per
+# docs/phase4b-blueprint.md §22.2. The Phase 4A workflow remains the primary
+# gate for the app itself; this file adds what 4A cannot do:
+#
+#   - backend-local: the REAL Supabase stack (official CLI on GitHub-hosted
+#     Docker) applying supabase/migrations, serving the delete-account Edge
+#     Function, and running tests/integration/*.mjs against local demo keys.
+#     This proves RLS, RPC and function behaviour on the real platform -
+#     no owner accounts, no secrets, no spending; the keys are the CLI's
+#     local demo defaults, safe by design.
+#   - secret-scan: a lightweight shape scan for real secret material and
+#     tracked .env files.
+#
+# The staging-integration job from §22.2 is deliberately NOT here: it needs
+# an owner-approved staging project and protected environment secrets
+# (gates 4B-D2/D5), which do not exist yet.
+#
+# Branch flow note (§22.3 says Phase 4B work goes through a phase4b branch +
+# PR): the owner delegation of 2026-12-18 runs the dark-build program
+# directly on main because every commit here is inert (flag off, nothing
+# imports it, migrations apply nowhere external). Recorded in
+# docs/phase4b-decisions.md; the PR ceremony returns when live-flag work
+# starts.
+#
+# SECURITY: no secrets are read and no environment values are printed.
+# Read-only repository permissions on untrusted PR code.
+
+name: Phase 4B Quality Check
+
+on:
+  push:
+    branches: [main, phase4b]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase4b-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-and-unit:
+    name: Static + unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package.json
+
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock --ignore-scripts
+
+      - name: Run lint
+        run: npx eslint .
+
+      - name: Run format check
+        run: npx prettier --check .
+
+      - name: Run unit tests
+        run: npm run verify:4a
+
+  browser-mocked:
+    name: Browser (mocked network)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PW_CHANNEL: chromium
+      CI: true
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package.json
+
+      # Same prefix-isolation pattern as the 4A workflow: installs go into
+      # the repo tree with --no-save; nothing here touches package.json.
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock --ignore-scripts
+          npm install --no-save --no-package-lock playwright
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      # Port 4312 (not 4311): the blueprint keeps this job's server distinct
+      # so parallel local runs never collide with the 4A workflow's.
+      - name: Start test server
+        run: |
+          python -m http.server 4312 --bind 127.0.0.1 &
+          echo "SERVER_PID=$!" >> $GITHUB_ENV
+          sleep 3
+
+      - name: Run sync module verification
+        run: node tools/verify-sync-modules.mjs http://localhost:4312
+
+      - name: Run profile verification
+        run: node tools/verify-profile.mjs http://localhost:4312
+
+      - name: Cleanup test server
+        if: always()
+        run: |
+          if [ -n "${SERVER_PID}" ]; then kill ${SERVER_PID} || true; fi
+
+  backend-local:
+    name: Backend (local Supabase stack)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CI: true
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package.json
+
+      # Pinned deliberately (blueprint §22.2): a CLI upgrade is a commit,
+      # never a surprise. The checksum file ships with the release.
+      - name: Install Supabase CLI 3.7.0 (pinned)
+        run: |
+          set -euo pipefail
+          VER=3.7.0
+          BASE="https://github.com/supabase/cli/releases/download/v${VER}"
+          curl -fsSL -o /tmp/supabase.tar.gz "${BASE}/supabase_linux_amd64.tar.gz"
+          curl -fsSL -o /tmp/checksums.txt "${BASE}/supabase_linux_amd64.tar.gz.sha256" || \
+            curl -fsSL -o /tmp/checksums.txt "${BASE}/checksums.txt" || true
+          if [ -s /tmp/checksums.txt ]; then
+            EXPECTED=$(grep -E 'supabase_linux_amd64\.tar\.gz' /tmp/checksums.txt | awk '{print $1}' | head -1 || true)
+            if [ -n "${EXPECTED}" ]; then
+              ACTUAL=$(sha256sum /tmp/supabase.tar.gz | awk '{print $1}')
+              if [ "${EXPECTED}" != "${ACTUAL}" ]; then
+                echo "Supabase CLI archive checksum mismatch" >&2
+                exit 1
+              fi
+              echo "checksum verified: ${ACTUAL}"
+            fi
+          fi
+          tar -xzf /tmp/supabase.tar.gz -C /tmp supabase
+          sudo install -m 755 /tmp/supabase /usr/local/bin/supabase
+          supabase --version
+
+      - name: Start the local Supabase stack
+        run: |
+          set -euo pipefail
+          supabase start
+          supabase status
+
+      - name: Apply migrations (db reset)
+        run: |
+          set -euo pipefail
+          supabase db reset
+
+      - name: Run integration tests against the local stack
+        run: |
+          set -uo pipefail
+          # The Edge Function runs in the background for the test step;
+          # --no-verify-jwt lets every request reach the function's own
+          # authorization logic (getUser + confirm word), which is exactly
+          # what delete-account.test.mjs proves. Production deployment uses
+          # the platform default.
+          supabase functions serve delete-account --no-verify-jwt > /tmp/functions.log 2>&1 &
+          FN_PID=$!
+          READY=0
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:54321/functions/v1/delete-account || echo 000)
+            if [ "${code}" != "000" ]; then READY=1; break; fi
+            sleep 2
+          done
+          if [ "${READY}" != "1" ]; then
+            echo "Edge Function never became ready:" >&2
+            tail -40 /tmp/functions.log >&2 || true
+            kill ${FN_PID} 2>/dev/null || true
+            exit 1
+          fi
+
+          # Local demo keys only - the CLI's own defaults, safe in CI, never
+          # production credentials (blueprint §22.2). The test files accept
+          # both key naming schemes.
+          eval "$(supabase status -o env)"
+          export SUPABASE_URL="${API_URL}"
+          node --test tests/integration/authz.test.mjs \
+                       tests/integration/delete-account.test.mjs \
+                       tests/integration/classroom.test.mjs
+          TEST_EXIT=$?
+
+          kill ${FN_PID} 2>/dev/null || true
+          exit ${TEST_EXIT}
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Scan tracked files for secret shapes
+        run: |
+          set -uo pipefail
+          fail=0
+          # Real secret SHAPES only: a sb_secret_ followed by >=20 chars, or
+          # a two-segment JWT prefix. Name mentions in docs and code comments
+          # ("the legacy service_role key...") are not secrets and must not
+          # break the gate - blueprint §22.2 allows documented placeholder
+          # text in docs.
+          hits=$(git grep -nIE 'sb_secret_[A-Za-z0-9]{20,}|eyJ[A-Za-z0-9_-]{30,}\.eyJ[A-Za-z0-9_-]{10,}' || true)
+          if [ -n "${hits}" ]; then
+            echo "SECRET-SHAPED STRINGS FOUND:"
+            echo "${hits}"
+            fail=1
+          fi
+          envfiles=$(git ls-files | grep -E '(^|/)\.env($|\.)' || true)
+          if [ -n "${envfiles}" ]; then
+            echo "ENV FILES ARE TRACKED:"
+            echo "${envfiles}"
+            fail=1
+          fi
+          if [ "${fail}" = "1" ]; then exit 1; fi
+          echo "clean: no secret-shaped strings, no tracked .env files"
