@@ -988,19 +988,54 @@ async function runAudit() {
   await browser.close();
 }
 
-/* Both loop-count windows MUST be the same length. The count is the number of
- * distinct rAF callback identities registered inside the window, and a longer
- * window can only ever see MORE of them - never fewer. The earlier version
- * measured the first mount over 400 ms and the remount over 600 ms, so on a
- * slow CI runner a loop identity that started after 400 ms was missed in the
- * baseline and then caught by the longer remount window: healthy sims reported
- * +1/+2 "added" loops (observed across 5 consecutive CI runs on 2026-12-17/18,
- * different sims each time, while the true leak check - "unmount stops the
- * animation loop" - passed every time and the audit passed on fast local
- * machines). Equal windows make the comparison a claim about the code, which
- * is what it is meant to be. The remount window's 600 ms is kept as the value:
- * it is the longer, more settled of the two. */
-const LOOP_COUNT_WINDOW_MS = 600;
+/* Loop-count measurement waits for the count to PLATEAU instead of using any
+ * fixed window. The count is the number of distinct rAF callback identities
+ * registered since the last reset. History of why fixed windows kept failing
+ * healthy sims on slow runners:
+ *   - 400 ms baseline vs 600 ms remount: the longer window could only ever
+ *     see MORE identities, so a slow runner missed loop starts in the
+ *     baseline and reported +1/+2 "added" (2026-12-17, several runs).
+ *   - equal 600 ms windows: removed that bias but not the cold-start race -
+ *     heavy three.js sims can take seconds to initialize on a loaded runner,
+ *     so the COLD first mount had less initialization done inside 600 ms than
+ *     the WARM remount, and healthy 3D sims still read as duplicating loops
+ *     (commit 56c1892, 3/3 retry attempts; failures always the heavy 3D set:
+ *     wave3d, efield3d, orbit3d, atoms-bohr, doppler, ncert9-echo,
+ *     ncert11-rotation, ncert11-venturi, ktg-gas).
+ * A plateau - the count unchanged across LOOP_PLATEAU_POLLS consecutive
+ * polls, at least LOOP_MIN_SETTLE_MS into the measurement, bounded by
+ * LOOP_MAX_MS - means both sides were read "once the sim finished starting",
+ * on any machine speed. A measurement that never plateaus inside LOOP_MAX_MS
+ * is flagged in the evidence as an initialization timeout, so it can never be
+ * confused with a loop-count mismatch. */
+const LOOP_POLL_MS = 150;
+const LOOP_PLATEAU_POLLS = 3; /* this many unchanged reads = settled */
+const LOOP_MIN_SETTLE_MS = 600; /* never accept a plateau before this long */
+const LOOP_MAX_MS = 4000; /* bounded: a hung measurement must not stall a run */
+
+async function measureLoopsSettled(page) {
+  await page.evaluate(() => window.__hReset());
+  const t0 = Date.now();
+  let prev = -1;
+  let stable = 0;
+  let count = 0;
+  let settled = false;
+  while (Date.now() - t0 < LOOP_MAX_MS) {
+    await page.waitForTimeout(LOOP_POLL_MS);
+    count = await page.evaluate(() => window.__hLoops());
+    if (count === prev) {
+      stable++;
+      if (stable >= LOOP_PLATEAU_POLLS && Date.now() - t0 >= LOOP_MIN_SETTLE_MS) {
+        settled = true;
+        break;
+      }
+    } else {
+      stable = 0;
+      prev = count;
+    }
+  }
+  return { count, settled };
+}
 
 /* Lifecycle: unmount must release everything; remount must create exactly what
  * the first mount created.
@@ -1017,9 +1052,8 @@ async function lifecycleChecks(page, id, opts) {
      that merely started late (0 in the first 400 ms, 2 in the next 600 ms)
      read as a duplicated loop. The baseline must come from the first mount
      for the comparison to mean anything. */
-  await page.evaluate(() => window.__hReset());
-  await page.waitForTimeout(LOOP_COUNT_WINDOW_MS);
-  const loopsFirstMount = await page.evaluate(() => window.__hLoops());
+  const firstMount = await measureLoopsSettled(page);
+  const loopsFirstMount = firstMount.count;
   /* Navigate away and confirm the simulation's rendering surface and loop are
      gone.
 
@@ -1155,18 +1189,20 @@ async function lifecycleChecks(page, id, opts) {
   if (opts.animates) {
     /* Compare against the first-mount baseline captured at the top of this
        function (the original mount was still live then). */
-    await page.evaluate(() => {
-      window.__hReset();
-    });
-    await page.waitForTimeout(LOOP_COUNT_WINDOW_MS);
-    const loopsAfterRemount = await page.evaluate(() => window.__hLoops());
+    const afterMount = await measureLoopsSettled(page);
+    const loopsAfterRemount = afterMount.count;
     const added = loopsAfterRemount - loopsFirstMount;
+    const unsettled =
+      !firstMount.settled || !afterMount.settled
+        ? `  (NOTE: initialization did not settle within ${LOOP_MAX_MS}ms - a timing timeout, not necessarily a loop mismatch)`
+        : '';
     add(
       id,
       'remount does not duplicate the animation loop',
       added <= 0,
       `${loopsFirstMount} loop(s) on first mount -> ${loopsAfterRemount} after remount` +
-        (added > 0 ? `  (${added} ADDED - the remount duplicated a loop)` : '  (unchanged)')
+        (added > 0 ? `  (${added} ADDED - the remount duplicated a loop)` : '  (unchanged)') +
+        unsettled
     );
   } else {
     results.push({
@@ -1214,26 +1250,60 @@ async function runSelfTest() {
            loop as clean, which is worse than no self-test at all because it
            looks rigorous. A self-test that cannot mount what it tests proves
            nothing. */
-        function go(hash) {
-          location.hash = hash;
-          return new Promise(r => setTimeout(r, 50));
+        /* The fixture router also owns teardown explicitly: it captures the
+           cleanup function Sims.mount returns and calls it before the next
+           navigation. That is the exact contract a sim fulfils by returning a
+           cleanup and breaks by not returning one - fix-double-loop returns
+           nothing on purpose, so its first-mount loop survives the remount and
+           the settle-based loop count sees one extra identity. Real sims stop
+           their loops on route change through SU.loop self-stopping when the
+           canvas leaves the DOM; these plain-canvas fixtures exercise the
+           cleanup contract directly instead.
+           (An earlier version defined go()/run() helpers but nothing called
+           Sims.mount on a hash change, so the router never mounted anything
+           and the self-test observed an empty page.) */
+        let currentCleanup = null;
+        function teardown() {
+          if (typeof currentCleanup === 'function') {
+            try { currentCleanup(); } catch (e) { /* fixture: never block navigation */ }
+          }
+          currentCleanup = null;
         }
-
-        async function run(id) {
-          await go('#/sims/' + id);
-          await new Promise(r => setTimeout(r, 200));
-          return { id, canvas: document.querySelectorAll('canvas').length };
+        function render() {
+          const main = document.getElementById('main');
+          teardown();
+          const prefix = '#/sims/';
+          const raw =
+            location.hash.indexOf(prefix) === 0 ? location.hash.slice(prefix.length) : '';
+          const m = /^[A-Za-z0-9_-]+$/.test(raw) ? raw : '';
+          if (m) {
+            main.innerHTML = '<div class="sim-slot-lg"></div>';
+            const slot = main.querySelector('.sim-slot-lg');
+            Sims.mount(m, slot).then((cleanup) => { currentCleanup = cleanup; });
+          } else {
+            main.innerHTML = '<div class="wrap"><h2>Fixture</h2></div>';
+          }
         }
-
-        /* Register a healthy control: it MUST mount a canvas. */
+        window.addEventListener('hashchange', render);
+        /* Register a healthy control: it MUST mount a canvas AND return a
+           cleanup, so the fixture router can stop its loop on navigation.
+           (The first version of this fixture returned nothing - making it
+           identical to the leaking fixture - so "healthy" and "double" were
+           indistinguishable and the self-test could not tell them apart
+           even if it had run.) */
         Sims.register('fix-healthy', 'Healthy', 'control', '🟢', async (host) => {
           host.innerHTML = '<canvas id="c" style="width:100%;height:100%"></canvas>';
           const ctx = document.getElementById('c').getContext('2d');
           let t = 0;
-          function loop() { t += 0.02; ctx.clearRect(0,0,300,200); ctx.fillRect(0, t*10%200, 50, 50); requestAnimationFrame(loop); }
+          let alive = true;
+          function loop() {
+            if (!alive) return;
+            t += 0.02; ctx.clearRect(0,0,300,200); ctx.fillRect(0, t*10%200, 50, 50);
+            requestAnimationFrame(loop);
+          }
           loop();
+          return () => { alive = false; };
         });
-
         /* Register a broken simulation: mounts but never animates. */
         Sims.register('fix-frozen', 'Frozen', 'control', '🔴', async (host) => {
           host.innerHTML = '<canvas id="c" style="width:100%;height:100%"></canvas>';
@@ -1251,9 +1321,11 @@ async function runSelfTest() {
           loop();
         });
 
+        /* Render the current hash now that the fixtures are registered. */
+        render();
+
         /* Make the registry visible to the audit's import. */
         window.Sims = Sims;
-
         /* Make the fix-healthy simulation runnable for the self-test. */
         window.__simFixtureReady = true;
       </script>
@@ -1269,16 +1341,51 @@ async function runSelfTest() {
   const add = (id, name, pass, evidence) =>
     results.push({ id, name, pass: !!pass, evidence: evidence || '' });
 
-  const { Sims } = await page.evaluate(async () => {
-    const m = await import('/js/sims-a.js');
-    return m.Sims;
-  });
-  const ids = Object.keys(Sims.reg);
-
-  for (const id of ids) {
-    const spec = { cls: 'dynamic', cls: 'dynamic' };
-    /* Reuse the existing audit logic by temporarily patching MANIFEST. */
+  /* Mount each fixture through the fixture router's real Sims.mount path,
+     then run the SAME settle-based loop measurement the production remount
+     check uses. Expected: fix-healthy stays clean (its cleanup stops the
+     loop before the remount); fix-double-loop gains exactly one loop
+     identity (its first-mount loop leaks because the factory returns no
+     cleanup) - the planted defect the remount check exists to catch. The
+     earlier version of this block imported the Sims object across the
+     evaluate boundary, which Playwright cannot serialize, crashed on
+     Sims.reg, and then looped over an empty body proving nothing. */
+  async function remountProbe(id) {
+    await page.evaluate((i) => {
+      location.hash = '#/sims/' + i;
+    }, id);
+    await page.waitForSelector('.sim-frame canvas', { timeout: 8000 });
+    await page.waitForTimeout(300);
+    const first = await measureLoopsSettled(page);
+    await page.evaluate(() => {
+      location.hash = '#/formulas';
+    });
+    await page.waitForTimeout(500);
+    await page.evaluate((i) => {
+      location.hash = '#/sims/' + i;
+    }, id);
+    await page.waitForSelector('.sim-frame canvas', { timeout: 8000 });
+    await page.waitForTimeout(300);
+    const after = await measureLoopsSettled(page);
+    return { first: first.count, after: after.count, added: after.count - first.count };
   }
+
+  const healthy = await remountProbe('fix-healthy');
+  add(
+    'fix-healthy',
+    'remount does not duplicate the animation loop',
+    healthy.added <= 0,
+    `${healthy.first} loop(s) on first mount -> ${healthy.after} after remount ` +
+      '(healthy control: cleanup stops the loop, count must not grow)'
+  );
+  const double = await remountProbe('fix-double-loop');
+  add(
+    'fix-double-loop',
+    'remount does not duplicate the animation loop',
+    double.added >= 1,
+    `${double.first} loop(s) on first mount -> ${double.after} after remount ` +
+      '(planted leak: factory returns no cleanup, check MUST flag the added loop)'
+  );
 
   console.log('\n  self-test complete');
   console.log('  pass:', results.filter((r) => r.pass).length);

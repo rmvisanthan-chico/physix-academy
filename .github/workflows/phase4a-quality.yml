@@ -44,7 +44,11 @@ jobs:
         run: |
           set -euo pipefail
           npm install --no-save --no-package-lock --ignore-scripts
-          npm install --no-save --no-package-lock playwright
+          # Pinned to the same version the standalone audit workflow uses
+          # (simulation-health-audit.yml). Unpinned resolution drifted from
+          # that workflow's browser build and the two gates stopped agreeing
+          # on the same commit (56c1892: standalone green, this red).
+          npm install --no-save --no-package-lock playwright@1.63.0
 
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
@@ -57,6 +61,11 @@ jobs:
 
       - name: Run unit tests
         run: npm run verify:4a
+
+      - name: Run content audit
+        run: |
+          node tools/audit-content.mjs --self-test
+          node tools/audit-content.mjs
 
       - name: Start test server
         run: |
