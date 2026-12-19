@@ -1,10 +1,12 @@
 # Supabase setup guide — taking PhysiX Academy live
 
-> A plain-English guide for the owner. **Status: Parts 1 and 2 are DONE**
-> (2026-12-19 — you signed in, and I set everything up in the Supabase panel).
-> You said **"go live"**, so the website is now connected to your Supabase
-> project and was checked end-to-end against it. **The public account switch
-> is still OFF on purpose** — see "Why the switch is still off" below.
+> A plain-English guide for the owner. **Status (2026-12-19): the cloud project
+> is set up and connected, and the updated Privacy Policy and Terms are
+> published after your approval.** You said **"go live"**, so the website is
+> wired to your Supabase project and was checked end-to-end against it. You
+> also approved publishing the legal update and chose to **review the minors
+> policy first**. **The public account switch is still OFF on purpose** — see
+> "What is left" below.
 
 ## Where things stand (2026-12-19)
 
@@ -15,9 +17,17 @@
   (`js/cloud-config.js`) holds your project address and the **publishable**
   key, and the site's security rule (CSP) allows the project address. Both are
   live on `https://physix-academy.vercel.app`.
+- **The legal pages are updated and live:** with your approval, the Privacy
+  Policy and Terms and Conditions were rewritten and published on 19 December 2026. They now explain local-first use, the optional accounts that will come
+  when registration opens, where account data lives (Supabase, Mumbai), the
+  service providers, how long data is kept, your choices (download, delete,
+  local erase), children's privacy, and a contact for privacy questions. The
+  cookie banner was updated too and now links to the Privacy Policy.
+  Registration is described as **closed while the under-18 policy review is
+  completed**.
 - **The account switch is still off:** `enabled: false` in the settings file.
-  Students see exactly the same website as before, and the site sends **no**
-  requests to Supabase while the switch is off.
+  Students see exactly the same learning site as before, and the site sends
+  **no** requests to Supabase while the switch is off.
 - **Login settings are set:** email login on, email confirmation on, passwords
   must be at least 12 characters, and confirmation/reset emails are allowed to
   return only to `https://physix-academy.vercel.app/auth-callback.html`.
@@ -50,7 +60,7 @@
 - **Your secret key was never seen, copied, or stored** — only the public
   Project URL and publishable key were used.
 
-## Why the switch is still off (what is left)
+## What is left (why the switch is still off)
 
 1. **A proper email sender (needed before students can sign up).** Supabase's
    free built-in test sender only delivers mail to the project's team email
@@ -60,15 +70,16 @@
    settings into Supabase (Authentication → Emails → SMTP Settings). This
    needs your email account and credentials, so it stays yours to do — I can
    walk you through it step by step. It is also free at school scale.
-2. **The legal pages.** The live Privacy and Terms pages still say there are
-   no accounts. Updated drafts are ready in `docs/phase4b-privacy-draft.md`,
-   but publishing legal text is your decision. Tell me "publish the Privacy
-   and Terms update" when you approve the wording.
+2. **The minors policy review.** You chose to review the policy for students
+   under 18 before opening registration. The published Children's privacy
+   section says registration is closed while that review is completed, so
+   nothing is at risk meanwhile. The one-page brief is
+   `docs/phase4b-d8-brief.md`; a qualified legal review is recommended before
+   accounts open to school-age students.
 3. **Opening registration (your final go).** The account switch and public
-   sign-up stay closed until you say so. Before then we should also revisit
-   the students-under-18 policy (recorded as decision D8) and decide the
-   registration details. When you say "open it", I flip the switch, deploy,
-   and run the final live smoke test.
+   sign-up stay closed until you say so. Once the email sender is connected
+   and you are happy with the minors policy, say "open registration" and I
+   flip the switch, deploy, and run the final live smoke test.
 
 ## Reference — how the pieces are set up
 
@@ -97,8 +108,15 @@
    refused (verified live: 204 for allowed, 403 for unknown, 401 for no auth).
 6. **Site wiring.** `js/cloud-config.js` holds the real project URL and
    publishable key with `enabled: false`. `vercel.json` allows the exact
-   Supabase project address in the site's CSP and adds `frame-ancestors
-'none'`. Both are live on Vercel; the live config and headers were checked.
+   Supabase project address in the site's CSP and adds
+   `frame-ancestors 'none'`. Both are live on Vercel; the live config and
+   headers were checked.
+7. **Legal pages.** `privacy.html` and `terms.html` were rewritten from
+   `docs/phase4b-privacy-draft.md` and published with your approval on
+   19 December 2026; the cookie-consent banner text in `index.html` was
+   updated with them. They use the existing public contact email
+   `r.m.visanthan@gmail.com` for privacy questions; tell me if you want a
+   different address published. They are a drafting aid, not legal advice.
 
 ## Security, in one line
 
@@ -111,6 +129,7 @@ and never needed by the site.
 Nothing else happens until you decide. The site is safe and unchanged for
 students right now. When you are ready, tell me:
 
-- "I approved the Privacy and Terms update" (or ask for wording changes), and
-- whether you want my step-by-step help connecting an email sender (Resend),
-- and finally "open registration" once you are happy.
+- that you have opened a free email-sender account (for example Resend) so I
+  can walk you through the SMTP settings, or give me your existing SMTP
+  details;
+- and when you have reviewed the minors policy, say "open registration".

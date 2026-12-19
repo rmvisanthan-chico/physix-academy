@@ -4,6 +4,11 @@
 > Plain English, no legal advice — the "questions for a lawyer" list at the
 > bottom is what a professional should confirm before registration opens.
 > Decision owner: **you**. Recorded in `docs/phase4b-decisions.md` (D8).
+>
+> **Update (2026-12-19):** the owner chose to **review the minors policy first**
+> (before opening registration). Option C / registration closed remains in force
+> while that review is prepared; the published legal pages state the under-18
+> policy is under review. No Option A or B has been chosen.
 
 ## The question
 

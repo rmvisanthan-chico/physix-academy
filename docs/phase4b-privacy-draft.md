@@ -1,19 +1,26 @@
 # Phase 4B Privacy / Terms / Consent — DRAFT for legal review
 
-> Status: **DRAFT — NOT PUBLISHED.** Stage 0 output per `docs/phase4b-decisions.md`.
-> This draft proposes the wording changes to `privacy.html`, `terms.html`, and the
-> cookie-consent banner that must be in place **before public registration is enabled**
-> (gates D8/D13). It is a technical drafting aid, not legal advice; qualified legal
-> review (India DPDP Act 2023 + DPDP Rules 2025, and child-privacy rules for any
-> jurisdictions the owner wants to allow) is an owner gate.
+> Status: **PUBLISHED 2026-12-19 with the owner's explicit approval.** Stage 0 output
+> per `docs/phase4b-decisions.md`. The wording below was published to `privacy.html`,
+> `terms.html`, and the cookie-consent banner after the owner approved it in the in-app
+> question on 2026-12-19. It is a technical drafting aid, not legal advice; qualified
+> legal review (India DPDP Act 2023 + DPDP Rules 2025, and child-privacy rules) remains
+> recommended for the owner.
+>
+> **Publication notes (2026-12-19):** public registration is still OFF (`enabled: false`)
+> while the owner reviews the minors policy (D8), so the live pages state that
+> registration is currently closed. Drafting scaffolding was removed from the published
+> pages (option labels, internal decision IDs and placeholders). The existing published
+> contact r.m.visanthan@gmail.com serves as the privacy/grievance contact until the owner
+> supplies a different address. The inaccurate service-worker claim was dropped. The
+> consent banner now says analytics cookies stay off unless accepted and that optional
+> accounts will save progress to the cloud when available, with a link to the Privacy
+> Policy.
 >
 > **Build status (2026-12-19):** the full account feature set - sign-up, email
 > confirmation, sign-in, cloud sync, migration preview, conflict review, data
 > export, account deletion and local erase - is implemented and test-verified
-> behind a disabled feature flag (dark build). The live `privacy.html` and
-> `terms.html` are accurate for the current no-accounts reality and stay
-> unchanged until the owner approves publishing this rewrite and enables
-> registration (gates D8/D13).
+> behind a disabled feature flag (dark build).
 
 ## 1. What changes when accounts launch
 
@@ -127,6 +134,8 @@
   snapshot + revision archive, and the local backup.
 - The privacy contact/grievance address must be supplied by the owner before
   publication (gate D8) — placeholder: `[grievance contact to be provided]`.
+  Published 2026-12-19 using the existing public contact r.m.visanthan@gmail.com;
+  the owner can supply a different address.
 
 ## 7. Data inventory (the published policy must match this)
 

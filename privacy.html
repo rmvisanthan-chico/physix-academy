@@ -39,67 +39,196 @@
       <div class="wrap" style="max-width: 720px">
         <div class="page-head">
           <h1>Privacy Policy</h1>
-          <p class="sub">Last updated: 3 September 2026</p>
+          <p class="sub">Last updated: 19 December 2026</p>
         </div>
 
         <div style="line-height: 1.8">
+          <h2>Overview</h2>
+          <p>
+            PhysiX Academy works fully without an account. Your progress, quiz results, notes and
+            preferences are saved in this browser and do not leave your device unless you choose to
+            create an optional account. Public account registration is not open yet: it stays closed
+            while we complete our policy review for younger students.
+          </p>
+          <p>
+            This policy explains what is saved on your device, what an optional account will store
+            in the cloud once registration opens, who processes it, how long it is kept, and the
+            choices you have.
+          </p>
+
           <h2>What we collect</h2>
           <p>
-            PhysiX Academy runs entirely in your browser. We do not collect, store, or transmit any
-            personal data. There are no accounts, no sign-ups, and no servers that store your
-            information.
+            If you never create an account, all of your learning data stays in your browser using
+            localStorage and IndexedDB. No account is needed to use any lesson, simulation, quiz or
+            calculator.
           </p>
           <p>
-            All progress, quiz results, and preferences are saved locally in your browser using
-            localStorage. This data never leaves your device.
-          </p>
-
-          <h2>Analytics</h2>
-          <p>
-            We use Vercel Analytics and Google Analytics to understand aggregate traffic patterns
-            (e.g., how many visitors the site gets). These tools collect anonymous usage data such
-            as page views and browser type. They do not collect personal information or track
-            individual users across websites.
+            With an account, registration collects only an email address and a password. Without
+            one, we do not ask for your name, phone number, date of birth, school or any identity
+            documents.
           </p>
 
-          <h2>Cookies</h2>
+          <h2>Optional accounts and cloud sync</h2>
           <p>
-            Analytics tools may set cookies for anonymous measurement purposes. No advertising or
-            tracking cookies are used. You can block cookies in your browser settings without
-            affecting the site's functionality.
+            Public registration is currently closed while we complete the policy review for students
+            under 18. When accounts open, they will be optional: learning without an account will
+            keep working the same way. If you choose to create an account, we will store the
+            following so your progress can be backed up and synced across your own devices:
+          </p>
+          <ul>
+            <li>
+              <strong>Your email address and a password</strong> — used only to sign you in, verify
+              your email and let you reset your password. The password is stored only as a secure
+              hash by our authentication provider (Supabase); we never see or store your actual
+              password.
+            </li>
+            <li>
+              <strong>Your learning progress</strong> — lessons completed, quiz answers, notes you
+              write, lab observations, achievements, streaks, study time and simulator usage. Notes
+              and lab observations are free text that you control; please do not put sensitive
+              personal information in them.
+            </li>
+            <li>
+              <strong>An archive of previous versions</strong> — when a synced section is replaced
+              or reset, the previous value is kept for a limited time (at most 20 archived entries
+              or 256 KB per account) so data is not silently lost.
+            </li>
+            <li>
+              <strong>Technical records</strong> kept by our providers (Supabase, Vercel) such as
+              request timestamps, IP addresses and browser details, used for security and preventing
+              abuse.
+            </li>
+          </ul>
+          <p>
+            We do not collect your name, phone number, date of birth, school or any identity
+            documents for accounts, we do not create public profiles, and we never sell your data or
+            use it for advertising. Your notes and progress are visible only to you.
+          </p>
+          <p>
+            Your local profile name, device settings, tutor history, game score, an in-progress
+            assessment and local backups stay device-only and are never synced.
           </p>
 
-          <h2>Third-party services</h2>
+          <h2>Where your data lives</h2>
           <p>
-            The site loads KaTeX (for math rendering) and Google Fonts from public CDNs. These
+            Account data is stored by Supabase (database and authentication) in the project region,
+            Mumbai, India, and the site itself is served by Vercel. If you consent to analytics,
+            Google Analytics also receives standard usage events; analytics is off unless you accept
+            cookies, and the email-verification page uses no analytics at all.
+          </p>
+
+          <h2>Service providers</h2>
+          <ul>
+            <li>
+              <strong>Supabase</strong> — account authentication and database hosting (Mumbai,
+              India).
+            </li>
+            <li><strong>Vercel</strong> — website hosting, Vercel Analytics and Speed Insights.</li>
+            <li><strong>Google Analytics</strong> — only if you accept analytics cookies.</li>
+            <li>
+              <strong>Our email delivery provider</strong> — will send account confirmation and
+              password-reset emails. We will name the chosen provider here before public
+              registration opens.
+            </li>
+          </ul>
+          <p>
+            The site also loads KaTeX (for math rendering) and Google Fonts from public CDNs. These
             requests are standard for any website and do not involve personal data transfer beyond
             your IP address, which is handled by those services according to their own privacy
             policies.
           </p>
 
-          <h2>Offline data</h2>
+          <h2>Analytics and cookies</h2>
           <p>
-            PhysiX Academy can work offline via a service worker. The service worker caches site
-            assets so pages load without an internet connection. It does not collect or transmit any
-            data.
+            We use Vercel Analytics and Speed Insights, and Google Analytics only after you accept
+            cookies, to understand aggregate traffic patterns (for example how many visitors the
+            site gets). These tools collect anonymous usage data such as page views and browser
+            type. They do not collect personal information or track individual users across
+            websites.
+          </p>
+          <p>
+            Analytics tools may set cookies for anonymous measurement purposes. No advertising or
+            tracking cookies are used. You can decline cookies in the banner or block them in your
+            browser settings without affecting the site's functionality. The email-verification and
+            password-reset callback page loads no analytics scripts at all.
+          </p>
+
+          <h2>Data saved on your device</h2>
+          <p>
+            Without an account, everything you do is saved in your browser. This includes your
+            progress, quiz answers, notes, preferences, an optional local profile name, tutor
+            history, game score, device settings, an in-progress assessment and local backups kept
+            before a sync or reset. These stay on your device and are not sent anywhere. See "Your
+            choices and rights" for how to erase them.
+          </p>
+
+          <h2>Security</h2>
+          <p>
+            Connections use TLS in transit, data is encrypted at rest by our providers, and database
+            access is restricted with row-level security so each account can only read and write its
+            own rows. The website uses only a public publishable key; the secret key stays
+            server-side and is never exposed to browsers. Deleting an account removes it immediately
+            from the primary database.
+          </p>
+
+          <h2>Retention</h2>
+          <p>
+            Cloud data is kept until you delete your account or reset it. The archive of overwritten
+            sections is kept within the limits described above and is removed with the account.
+            Provider security logs are kept per their plans (short retention on free tiers; up to 7
+            days on paid tiers). Our database is on Supabase's Free plan, which does not include
+            automated provider backups; if a paid plan with backups is enabled later, deleted data
+            may persist in encrypted provider backups only until the backup expires (at most 7
+            days).
+          </p>
+
+          <h2>Your choices and rights</h2>
+          <p>At any time you can:</p>
+          <ul>
+            <li>
+              download your local progress, or with an account download all of your progress and
+              account data as a JSON file;
+            </li>
+            <li>turn sync off and keep learning locally;</li>
+            <li>sign out of all devices;</li>
+            <li>
+              delete your account — which permanently erases your cloud progress and login,
+              immediately in our primary database, after you re-enter your password and type DELETE.
+              An optional checkbox on that page also erases the data saved on this device: local
+              progress, local backups, local profile name, tutor history and game score. It does not
+              change your analytics cookie choice;
+            </li>
+            <li>
+              withdraw analytics consent at any time by clearing this site's data in your browser
+              settings (this resets the cookie banner choice).
+            </li>
+          </ul>
+          <p>
+            You can edit or delete your own notes and lab observations inside the app at any time.
           </p>
 
           <h2>Children's privacy</h2>
           <p>
-            The platform is designed for students (typically ages 14 and above). We do not knowingly
-            collect personal information from anyone. Since the site does not collect any data at
-            all, there is no risk of children's data being collected.
+            <strong>Students under 18.</strong> Account registration is currently closed while we
+            complete our review of the policy for younger students. Students of any age can keep
+            using PhysiX Academy without an account; local progress works the same. We will publish
+            our policy for students under 18 before registration opens.
+          </p>
+          <p>
+            We do not track children for advertising, do not run behavioural profiling, and do not
+            sell data — for any user, of any age.
           </p>
 
           <h2>Changes to this policy</h2>
           <p>
             If we make changes to this policy, we will update the date above. Continued use of the
-            site after changes constitutes acceptance of the updated policy.
+            site after changes constitutes acceptance of the updated policy. Material changes to
+            account data handling will be announced on this page before they take effect.
           </p>
 
           <h2>Contact</h2>
           <p>
-            Questions about this policy? Email
+            Questions about this policy, or want to raise a privacy concern or grievance? Email
             <a href="mailto:r.m.visanthan@gmail.com">r.m.visanthan@gmail.com</a>.
           </p>
         </div>
@@ -118,7 +247,7 @@
         </div>
         <p class="footer-note">
           Built for students who want to truly understand physics.<br />
-          <span class="stamp">Last updated 3 Sep 2026</span>
+          <span class="stamp">Last updated 19 Dec 2026</span>
         </p>
       </div>
     </footer>
