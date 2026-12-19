@@ -416,6 +416,13 @@ async function onOk(userId, base, changed, changedHashes, result) {
 }
 
 async function onConflict(userId, base, local, result) {
+  /* Binding guard, same as onOk: the account can be unbound while the RPC
+     was in flight (deletion, sign-out). Never merge-write for an account
+     this device no longer belongs to. */
+  const now = (await store.getState().catch(() => null)) || {};
+  if (now.accountId !== userId) {
+    return noteStatus('not-synced', { mode: now.mode || null });
+  }
   if (conflictRetries >= MAX_RETRIES) {
     await store.setState({ lastErrorCode: 'conflict-limit' }).catch(() => {});
     return noteStatus('paused', { retries: conflictRetries });
