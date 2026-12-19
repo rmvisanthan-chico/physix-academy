@@ -1,5 +1,5 @@
 /* PhysiX Academy — Cinematic premium layer
-   Grain + vignette + spotlight + Skiper/Vengence glass + Theatre scrub
+   Grain + spotlight + Skiper/Vengence glass + Theatre scrub
    Pure CSS, no build step, respects reduced motion & light theme */
 body::before {
   content: '';
@@ -10,17 +10,6 @@ body::before {
   opacity: 0.055;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
   mix-blend-mode: soft-light;
-}
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: radial-gradient(120% 85% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.32) 100%);
-}
-[data-theme='light'] body::after {
-  background: radial-gradient(120% 85% at 50% 0%, transparent 68%, rgba(15, 23, 42, 0.06) 100%);
 }
 #main,
 .topbar,
@@ -444,8 +433,7 @@ html {
   scroll-behavior: smooth;
 }
 @media (prefers-reduced-motion: reduce) {
-  body::before,
-  body::after {
+  body::before {
     display: none;
   }
   .card.hover::before,
