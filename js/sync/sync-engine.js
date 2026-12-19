@@ -380,6 +380,15 @@ async function cycle(opts = {}) {
 }
 
 async function onOk(userId, base, changed, changedHashes, result) {
+  /* Binding guard: the cycle captured the mode at its start, but the
+     account can be unbound while the RPC is in flight - account deletion
+     or sign-out clears the base and resets accountId. Never write a base
+     for an account this device no longer belongs to, or an in-flight
+     cycle would resurrect the binding the deletion flow just cleared. */
+  const now = (await store.getState().catch(() => null)) || {};
+  if (now.accountId !== userId) {
+    return noteStatus('not-synced', { mode: now.mode || null });
+  }
   const newSections = Object.assign({}, base.sections || {}, changed);
   const newHashes = Object.assign({}, base.section_hashes || {}, changedHashes);
   const serverHashes = result.section_hashes;

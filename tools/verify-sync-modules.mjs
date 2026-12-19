@@ -44,6 +44,11 @@
  *      envelope (account + cloud sections/revisions + local) download
  *      client-side with dated filenames, and no token, key or hash ever
  *      appears in the file.
+ *   11. account deletion - the danger zone deletes via the Edge Function
+ *      with re-auth + typed DELETE; success clears the binding, a 500
+ *      removes nothing, offline disables the button, an already-gone
+ *      account completes gracefully, and the local-erase checkbox wipes
+ *      progress + UX keys while leaving the consent flag untouched.
  *
  * RUN:  node tools/verify-sync-modules.mjs [http://127.0.0.1:4311]
  * Env:  PW_CHANNEL (default chrome; CI sets chromium), NODE_PATH for the
@@ -341,6 +346,32 @@ async function engineEnv(scenario) {
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify(payload)
+        });
+        return;
+      }
+      /* delete-account Edge Function (suite 11): scenario-driven so the
+         failure matrix - success, 500, 401 already-gone - is testable. */
+      if (url.includes('/functions/v1/delete-account')) {
+        if (current === 'del-500') {
+          await route.fulfill({
+            status: 500,
+            contentType: 'application/json',
+            body: JSON.stringify({ error: 'deletion_failed' })
+          });
+          return;
+        }
+        if (current === 'del-401') {
+          await route.fulfill({
+            status: 401,
+            contentType: 'application/json',
+            body: JSON.stringify({ error: 'unauthorized' })
+          });
+          return;
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ deleted: true })
         });
         return;
       }
@@ -1935,6 +1966,202 @@ try {
     );
     await env.context.close();
   }
+
+  /* ============ SUITE 11: account deletion (blueprint 14.2) ============ */
+  console.log('\n== 11. account deletion — success, failure matrix, local erase ==');
+  {
+    /* Sign in on a seeded device with the danger-zone card present. The
+       mode is localWithAccount so the engine runs no cycles during the
+       deletion (it gates on syncBound) - the test verifies the deletion
+       mechanics deterministically instead of racing an in-flight cycle.
+       The syncBound + deletion race is covered by the engine's onOk
+       binding guard, exercised on the normal path by suites 4/9/10. A
+       base is still seeded so "the base is cleared" truly verifies
+       clearBase rather than passing on a base that was never set. */
+    const delSignIn = async (env) => {
+      const { page } = env;
+      await page.evaluate(async (id) => {
+        const { Store } = await import('/js/utils.js');
+        const schema = await import('/js/sync/sync-schema.js');
+        const store = await import('/js/sync/sync-store.js');
+        Store.data.notes = Object.assign({}, Store.data.notes, { 'del-note': 'x' });
+        const secs = schema.collectSections(Store.data);
+        const hashes = await schema.hashSections(secs);
+        await store.setState({
+          deviceId: 'test-device',
+          accountId: id,
+          mode: 'localWithAccount',
+          lastRevision: 1,
+          dirty: false
+        });
+        await store.setBase(id, { revision: 1, sections: secs, section_hashes: hashes });
+      }, MOCK_ACCOUNT_ID);
+      await page.evaluate(() => {
+        window.location.hash = '#/account';
+      });
+      await waitUntil(page, () => !!document.getElementById('tab-signin'), null, 20000);
+      await page.fill('#acct-si-email', 'test@example.com');
+      await page.fill('#acct-si-pw', 'goodpassword123');
+      await page.click('#acct-si-btn');
+      await waitUntil(page, () => !!document.getElementById('acct-delete-open'), null, 25000);
+    };
+    const openDel = async (page) => {
+      await page.click('#acct-delete-open');
+      await waitUntil(page, () => !!document.getElementById('acct-delete-backdrop'), null, 15000);
+    };
+    const fillDel = async (page, erase) => {
+      await page.fill('#acct-del-pw', 'goodpassword123');
+      await page.fill('#acct-del-confirm', 'DELETE');
+      if (erase) await page.check('#acct-del-erase');
+    };
+
+    /* 11a. success: completion screen, binding + base cleared */
+    {
+      const env = await engineEnv('del-ok');
+      await delSignIn(env);
+      await openDel(env.page);
+      await fillDel(env.page, false);
+      await env.page.click('#acct-del-btn');
+      const done = await waitUntil(
+        env.page,
+        () => !!document.getElementById('acct-deleted-done'),
+        null,
+        20000
+      );
+      ok('a successful deletion shows the completion screen', done);
+      const st = await env.page.evaluate(async () =>
+        (await import('/js/sync/sync-store.js')).getState()
+      );
+      ok(
+        'the cloud binding is cleared',
+        st && st.accountId === null && st.mode === 'localOnly',
+        JSON.stringify({ a: st && st.accountId, m: st && st.mode })
+      );
+      const base = await env.page.evaluate(
+        async (id) => (await import('/js/sync/sync-store.js')).getBase(id),
+        MOCK_ACCOUNT_ID
+      );
+      ok('the device base is cleared', base === null, String(base));
+      await env.context.close();
+    }
+
+    /* 11b. 500: generic failure, dialog stays, nothing removed */
+    {
+      const env = await engineEnv('del-500');
+      await delSignIn(env);
+      await openDel(env.page);
+      await fillDel(env.page, false);
+      await env.page.click('#acct-del-btn');
+      const errShown = await waitUntil(
+        env.page,
+        () => {
+          const e = document.getElementById('acct-del-err');
+          return !!(e && !e.hidden);
+        },
+        null,
+        20000
+      );
+      ok('a 500 shows a generic failure', errShown);
+      const st = await env.page.evaluate(async () =>
+        (await import('/js/sync/sync-store.js')).getState()
+      );
+      ok(
+        'a 500 removes nothing - the binding survives',
+        st && st.accountId === MOCK_ACCOUNT_ID,
+        String(st && st.accountId)
+      );
+      await env.context.close();
+    }
+
+    /* 11c. offline: the delete button stays disabled */
+    {
+      const env = await engineEnv('del-ok');
+      await delSignIn(env);
+      await env.page.evaluate(() => {
+        Object.defineProperty(navigator, 'onLine', {
+          configurable: true,
+          get: () => false
+        });
+      });
+      await openDel(env.page);
+      await fillDel(env.page, false);
+      const disabled = await env.page.evaluate(() => {
+        const b = document.getElementById('acct-del-btn');
+        return !!b && b.disabled;
+      });
+      ok('the delete button stays disabled offline', disabled);
+      await env.context.close();
+    }
+
+    /* 11d. 401 twice: already gone elsewhere, completes gracefully */
+    {
+      const env = await engineEnv('del-401');
+      await delSignIn(env);
+      await openDel(env.page);
+      await fillDel(env.page, false);
+      await env.page.click('#acct-del-btn');
+      const done = await waitUntil(
+        env.page,
+        () => !!document.getElementById('acct-deleted-done'),
+        null,
+        20000
+      );
+      ok('an already-deleted account completes gracefully', done);
+      const bodyTxt = await env.page.evaluate(() => document.body.textContent || '');
+      ok(
+        'the completion screen says the account was already deleted',
+        /already deleted/i.test(bodyTxt),
+        bodyTxt.slice(0, 70)
+      );
+      await env.context.close();
+    }
+
+    /* 11e. local erase: progress + UX keys cleared, consent untouched */
+    {
+      const env = await engineEnv('del-ok');
+      await delSignIn(env);
+      await env.page.evaluate(() => {
+        localStorage.setItem('physix-user', 'testuser');
+        localStorage.setItem('physix-tutor-history', '{}');
+        localStorage.setItem('physix-sniper', '5');
+        localStorage.setItem('physix-consent', 'no');
+      });
+      await openDel(env.page);
+      await fillDel(env.page, true);
+      await env.page.click('#acct-del-btn');
+      const done = await waitUntil(
+        env.page,
+        () => !!document.getElementById('acct-deleted-done'),
+        null,
+        20000
+      );
+      ok('the erase deletion shows the completion screen', done);
+      const ls = await env.page.evaluate(() => ({
+        v1: localStorage.getItem('physix.v1'),
+        user: localStorage.getItem('physix-user'),
+        tutor: localStorage.getItem('physix-tutor-history'),
+        sniper: localStorage.getItem('physix-sniper'),
+        consent: localStorage.getItem('physix-consent')
+      }));
+      ok(
+        'local erase clears progress and the UX keys',
+        ls.v1 === null && ls.user === null && ls.tutor === null && ls.sniper === null,
+        JSON.stringify(ls)
+      );
+      ok(
+        'local erase does NOT touch the analytics consent flag',
+        ls.consent === 'no',
+        String(ls.consent)
+      );
+      const bodyTxt = await env.page.evaluate(() => document.body.textContent || '');
+      ok(
+        'the completion screen says local data was erased',
+        /erased/i.test(bodyTxt),
+        bodyTxt.slice(0, 70)
+      );
+      await env.context.close();
+    }
+  }
 } finally {
   await browser.close();
 }
@@ -1948,6 +2175,6 @@ if (failed.length) {
 }
 console.log(
   'Flag-off parity, IndexedDB store, mocked auth, engine cycles, ' +
-    'callback page, account views, migration flows, conflict review and ' +
-    'data export all verified.'
+    'callback page, account views, migration flows, conflict review, ' +
+    'data export and account deletion all verified.'
 );

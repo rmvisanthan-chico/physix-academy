@@ -31,6 +31,7 @@ import {
   mapAuthError,
   getCloudProgress,
   getCloudRevisions,
+  deleteAccount,
   getClient
 } from './auth-client.js';
 import { bootSync } from './boot.js';
@@ -524,6 +525,15 @@ async function renderSignedIn(session, gen) {
       </div>
       <p class="small muted" id="acct-export-msg" aria-live="polite" style="margin:.6rem 0 0"></p>
     </div>
+
+    <div class="card acct-danger" style="margin-top:1rem">
+      <h3 style="margin-top:0">Danger zone</h3>
+      <p class="small muted" style="margin:.2rem 0 .8rem">Deleting your cloud account
+        removes your login and all cloud data permanently. Your progress on this
+        device is kept unless you choose to erase it.</p>
+      <button type="button" class="btn" id="acct-delete-open"
+        style="border-color:var(--bad);color:var(--bad)">Delete cloud account…</button>
+    </div>
   </div>`;
 
   const host = App.el;
@@ -631,6 +641,12 @@ async function renderSignedIn(session, gen) {
   const expAccount = document.getElementById('acct-export-account');
   if (expProgress) expProgress.addEventListener('click', () => exportProgressBackup());
   if (expAccount) expAccount.addEventListener('click', () => exportAccountData());
+
+  /* account deletion (14.2) */
+  const delOpen = document.getElementById('acct-delete-open');
+  if (delOpen) {
+    delOpen.addEventListener('click', () => openDeleteDialog(delOpen));
+  }
 
   /* 19.3 step 4: a fresh sign-in with no cloud binding opens the preview
      once per page load; declining or closing leaves the card above. */
@@ -1522,6 +1538,258 @@ async function exportAccountData() {
   } catch (e) {
     exportMsg('Could not create the export file.');
   }
+}
+
+/* ---------- account deletion (blueprint 14.2) ---------- */
+
+let deleteClose = null;
+let deleteBusy = false;
+
+/* Local erase, owner-confirmed scope (blueprint 14.2): progress, both
+   IndexedDB stores, and the three local UX keys. physix-consent and
+   analytics cookies are NOT touched - withdrawing analytics consent stays
+   a separate cookie-banner action. */
+async function eraseLocalData() {
+  const keys = [Store.KEY, 'physix-user', 'physix-tutor-history', 'physix-sniper'];
+  for (const k of keys) {
+    try {
+      window.localStorage.removeItem(k);
+    } catch (e) {
+      /* private mode / unavailable: best effort */
+    }
+  }
+  try {
+    await store.clearAllSyncData();
+  } catch (e) {
+    /* best effort */
+  }
+  await new Promise((resolve) => {
+    try {
+      const req = window.indexedDB.deleteDatabase('physix-academy');
+      req.onsuccess = req.onerror = req.onblocked = () => resolve();
+      setTimeout(resolve, 2000); /* never hang on a blocked delete */
+    } catch (e) {
+      resolve();
+    }
+  });
+}
+
+function showDeletionComplete(eraseLocal, wasAlreadyGone) {
+  App.el.innerHTML = `
+  <div class="wrap wrap-narrow">
+    <div class="page-head"><h1>Account deleted</h1></div>
+    <div class="card">
+      <p style="margin:.2rem 0 .8rem">${
+        wasAlreadyGone
+          ? 'This account was already deleted. You have been signed out.'
+          : 'Your cloud account and all of its cloud data have been permanently deleted.'
+      }</p>
+      <p class="small muted" style="margin:.2rem 0 1rem">${
+        eraseLocal
+          ? 'All PhysiX data on this device has been erased.'
+          : 'Your progress on this device is untouched - you can keep using PhysiX without an account.'
+      }</p>
+      <button type="button" class="btn btn-primary" id="acct-deleted-done">${
+        eraseLocal ? 'Start fresh' : 'Back to PhysiX'
+      }</button>
+    </div>
+  </div>`;
+  const done = document.getElementById('acct-deleted-done');
+  if (done) {
+    done.addEventListener('click', () => {
+      if (eraseLocal) window.location.replace('/');
+      else window.location.hash = '#/';
+    });
+    done.focus();
+  }
+}
+
+/* Clear this device's cloud binding and sign out. Backups and conflict
+   archives stay unless the user chose the local erase. */
+async function completeDeletion(eraseLocal, wasAlreadyGone) {
+  const st = await store.getState().catch(() => null);
+  if (st && st.accountId) {
+    await store.clearBase(st.accountId).catch(() => {});
+    await store
+      .setState({
+        accountId: null,
+        mode: 'localOnly',
+        lastRevision: null,
+        dirty: false,
+        lastErrorCode: null
+      })
+      .catch(() => {});
+  }
+  await signOut('local').catch(() => {});
+  if (eraseLocal) {
+    await eraseLocalData();
+  }
+  showDeletionComplete(eraseLocal, wasAlreadyGone);
+}
+
+function showDelErr(el, msg) {
+  if (!el) return;
+  el.textContent = msg;
+  el.hidden = false;
+}
+
+/* The full failure matrix (14.2): offline blocks, 500 keeps everything
+   and offers retry, 401 retries once then treats an already-gone account
+   as deleted. Nothing is removed unless the cloud says it is. */
+async function runDeleteAccount(password, eraseLocal, els) {
+  const errEl = els.errEl;
+  const btn = els.deleteBtn;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    showDelErr(errEl, 'Deleting your account needs an internet connection.');
+    return;
+  }
+  deleteBusy = true;
+  btn.disabled = true;
+  btn.textContent = 'Deleting…';
+  showDelErr(errEl, '');
+  errEl.hidden = true;
+  const restore = () => {
+    deleteBusy = false;
+    btn.disabled = false;
+    btn.textContent = 'Delete my account';
+  };
+  try {
+    const session = await getSession().catch(() => null);
+    const email = session && session.user ? session.user.email : '';
+    const reauth = await signIn({ email, password });
+    if (reauth.error) {
+      showDelErr(errEl, mapAuthError(reauth.error));
+      restore();
+      return;
+    }
+    let result = await deleteAccount();
+    if (result.status === 401) result = await deleteAccount(); /* one refresh-retry */
+    if (result.status === 200 && result.body && result.body.deleted === true) {
+      await completeDeletion(eraseLocal, false);
+      return;
+    }
+    if (result.status === 401) {
+      await completeDeletion(eraseLocal, true); /* already gone elsewhere */
+      return;
+    }
+    if (result.status === 0) {
+      showDelErr(errEl, 'Connection problem. Check your network and try again.');
+    } else {
+      showDelErr(errEl, 'We could not delete the account. Nothing was removed - please try again.');
+    }
+    restore();
+  } catch (e) {
+    showDelErr(errEl, 'Something went wrong. Nothing was removed - please try again.');
+    restore();
+  }
+}
+
+async function openDeleteDialog(trigger) {
+  if (deleteClose) {
+    const old = deleteClose;
+    deleteClose = null;
+    old();
+  }
+  deleteBusy = false;
+  const st = await store.getState().catch(() => null);
+  const unsynced = !!(st && st.dirty);
+  const bd = document.createElement('div');
+  bd.className = 'acct-dialog-backdrop';
+  bd.id = 'acct-delete-backdrop';
+  bd.innerHTML = `
+    <div class="acct-dialog" role="dialog" aria-modal="true" aria-labelledby="acct-del-title">
+      <h3 id="acct-del-title">Delete cloud account</h3>
+      <p class="small muted" style="margin-top:-.4rem">This permanently deletes your
+        email and login, your cloud progress and archive, and signs your account out
+        on all devices. This cannot be undone.</p>
+      <p class="small muted">Your progress on this device is kept unless you choose
+        to erase it below.</p>
+      ${
+        unsynced
+          ? `<div class="acct-note" style="margin:.6rem 0"><p style="margin:0">You have local
+             changes that have not synced yet.
+             <button type="button" class="acct-link" id="acct-del-export">Export them first</button>.</p></div>`
+          : ''
+      }
+      <form id="acct-delete-form" novalidate>
+        <div class="acct-field">
+          <label for="acct-del-pw">Your password</label>
+          <input id="acct-del-pw" type="password" autocomplete="current-password" required>
+        </div>
+        <div class="acct-field">
+          <label for="acct-del-confirm">Type DELETE to confirm</label>
+          <input id="acct-del-confirm" type="text" autocomplete="off" autocapitalize="characters" required>
+        </div>
+        <label style="display:flex;gap:.5rem;align-items:flex-start;margin:.2rem 0 .8rem;cursor:pointer">
+          <input type="checkbox" id="acct-del-erase" style="margin-top:.2rem">
+          <span class="small">Also erase all PhysiX local data on this device</span>
+        </label>
+        <p class="acct-error" id="acct-del-err" aria-live="polite" hidden></p>
+        <div class="acct-dialog-actions">
+          <button type="submit" class="btn" id="acct-del-btn" disabled
+            style="border-color:var(--bad);color:var(--bad)">Delete my account</button>
+          <button type="button" class="btn btn-ghost" id="acct-del-cancel">Cancel</button>
+        </div>
+      </form>
+    </div>`;
+  document.body.appendChild(bd);
+
+  const prevFocus = trigger && trigger.focus ? trigger : null;
+  const close = () => {
+    document.removeEventListener('keydown', onKey, true);
+    bd.remove();
+    if (deleteClose === close) deleteClose = null;
+    if (prevFocus) prevFocus.focus();
+  };
+  function onKey(e) {
+    if (e.key === 'Escape') {
+      if (deleteBusy) return; /* a delete request is in flight */
+      e.preventDefault();
+      close();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const focusables = Array.from(
+      bd.querySelectorAll('button, [href], input, select, textarea')
+    ).filter((el) => !el.disabled);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+  document.addEventListener('keydown', onKey, true);
+  deleteClose = close;
+
+  const pwInp = bd.querySelector('#acct-del-pw');
+  const confInp = bd.querySelector('#acct-del-confirm');
+  const eraseChk = bd.querySelector('#acct-del-erase');
+  const delBtn = bd.querySelector('#acct-del-btn');
+  const errEl = bd.querySelector('#acct-del-err');
+  const upd = () => {
+    const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+    delBtn.disabled =
+      deleteBusy || pwInp.value.length === 0 || confInp.value !== 'DELETE' || !online;
+  };
+  pwInp.addEventListener('input', upd);
+  confInp.addEventListener('input', upd);
+  upd();
+
+  const expBtn = bd.querySelector('#acct-del-export');
+  if (expBtn) expBtn.addEventListener('click', () => exportAccountData());
+
+  bd.querySelector('#acct-del-cancel').addEventListener('click', close);
+  bd.querySelector('#acct-delete-form').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    if (deleteBusy) return;
+    runDeleteAccount(pwInp.value, eraseChk.checked, { errEl, deleteBtn: delBtn });
+  });
+  pwInp.focus();
 }
 
 /* Defensive: the router checks the flag before importing this module,

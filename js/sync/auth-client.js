@@ -129,6 +129,40 @@ export async function updatePassword(password) {
   return c.auth.updateUser({ password });
 }
 
+/* Delete the signed-in user's cloud account (blueprint 14.2 / 8.4).
+   Calls the delete-account Edge Function with the CURRENT access token
+   and {confirm:'DELETE'}. Raw fetch (not functions.invoke) so the caller
+   sees the exact status code and drives the failure matrix: 200 deleted,
+   401 already-gone/expired, 500 server failure, 0 network. The function
+   re-verifies the JWT itself and never trusts a body user id. */
+export async function deleteAccount() {
+  const c = await getClient();
+  const { data } = await c.auth.getSession();
+  const token = data && data.session ? data.session.access_token : null;
+  if (!token) return { status: 401, body: { error: 'unauthorized' } };
+  let resp;
+  try {
+    resp = await fetch(CLOUD_CONFIG.supabaseUrl + '/functions/v1/delete-account', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        apikey: CLOUD_CONFIG.supabasePublishableKey,
+        Authorization: 'Bearer ' + token
+      },
+      body: JSON.stringify({ confirm: 'DELETE' })
+    });
+  } catch (e) {
+    return { status: 0, body: null, networkError: true };
+  }
+  let body = null;
+  try {
+    body = await resp.json();
+  } catch (e) {
+    body = null;
+  }
+  return { status: resp.status, body };
+}
+
 /* Subscribe to auth state changes; returns an unsubscribe function.
    The callback receives the session (or null) only - never raw errors. */
 export async function onAuthChange(callback) {

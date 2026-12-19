@@ -3430,3 +3430,7 @@ input[type='range'] {
   outline: 2px solid var(--acc2);
   outline-offset: 1px;
 }
+/* ---------- account danger zone (Phase 4B, blueprint 14.2) ---------- */
+.acct-danger {
+  border-left: 3px solid var(--bad);
+}
