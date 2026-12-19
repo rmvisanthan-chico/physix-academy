@@ -616,10 +616,10 @@
       </div>
     </div>
 
-    <!-- Vendor libs: loaded on demand after first paint.
-         Three.js and the animation/QR helpers are never needed to render
-         the homepage shell, so the app loads them only when a sim or tool uses
-         them (js/main.js / lazy modules). -->
+    <!-- Three.js is needed by the 3D workstation modules. It is kept local and
+         loads in the classic-script order before the app module. QR, motion and
+         anime helpers remain lazy/on-demand. -->
+    <script defer src="js/vendor/three.min.js?v=75"></script>
 
     <!-- App layer -->
     <script type="module" src="/js/main.js?v=78"></script>
