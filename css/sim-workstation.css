@@ -124,8 +124,8 @@
   backdrop-filter: blur(6px);
 }
 .ws-tbtn {
-  width: 30px;
-  height: 30px;
+  width: 36px;
+  height: 36px;
   display: grid;
   place-items: center;
   border: 1px solid var(--card-brd);
@@ -151,7 +151,7 @@
   outline-offset: 1px;
 }
 .ws-speed {
-  height: 30px;
+  height: 36px;
   border: 1px solid var(--card-brd);
   border-radius: 8px;
   background: var(--card);
@@ -224,6 +224,7 @@
   color: var(--txt2);
   border-radius: 999px;
   font-size: 0.75rem;
+  min-height: 32px;
   padding: 4px 11px;
   cursor: pointer;
   transition:
@@ -292,5 +293,21 @@
   .ws-layers {
     position: static;
     margin: 8px 0 0;
+  }
+}
+
+@media (max-width: 520px), (pointer: coarse) {
+  .ws-tbtn {
+    width: 36px;
+    height: 36px;
+  }
+  .ws-speed {
+    height: 36px;
+  }
+  .ws-layerbtn {
+    min-height: 36px;
+  }
+  .ws-preset {
+    min-height: 32px;
   }
 }

@@ -23,7 +23,7 @@ const SHOTS = process.argv.includes('--shots');
 
 /* A spread, not a random pick: 2D canvas, WebGL/3D, PhET iframe, and one with
  * many controls, because those break differently. */
-const SIMS = ['newton', 'projectile', 'efield3d', 'phet-pendulum', 'orbit3d', 'collision2d'];
+const SIMS = ['newton', 'projectile', 'efield3d', 'efield', 'orbit3d', 'collision2d'];
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] });
 const results = [];

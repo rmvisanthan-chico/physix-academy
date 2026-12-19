@@ -616,13 +616,10 @@
       </div>
     </div>
 
-    <!-- Vendor libs: deferred so they never block rendering.
-         Classic deferred scripts and the module below both execute after parsing,
-         in document order — vendors first, then the app. -->
-    <script defer src="js/vendor/three.min.js?v=75"></script>
-    <script defer src="js/vendor/qrcode.min.js?v=75"></script>
-    <script defer src="js/vendor/motion.min.js?v=75"></script>
-    <script defer src="js/vendor/anime.min.js?v=75"></script>
+    <!-- Vendor libs: loaded on demand after first paint.
+         Three.js and the animation/QR helpers are never needed to render
+         the homepage shell, so the app loads them only when a sim or tool uses
+         them (js/main.js / lazy modules). -->
 
     <!-- App layer -->
     <script type="module" src="/js/main.js?v=78"></script>

@@ -78,15 +78,7 @@ const pages = [
 
   // Legal
   { path: '/privacy.html', file: 'privacy.html', priority: 0.3, changefreq: 'yearly' },
-  { path: '/terms.html', file: 'terms.html', priority: 0.3, changefreq: 'yearly' },
-
-  // Extra resource
-  {
-    path: '/assets/sl-arora-11-guide.html',
-    file: 'assets/sl-arora-11-guide.html',
-    priority: 0.5,
-    changefreq: 'monthly'
-  }
+  { path: '/terms.html', file: 'terms.html', priority: 0.3, changefreq: 'yearly' }
 ];
 
 // Individual simulations (everything in html5-sims except the index)

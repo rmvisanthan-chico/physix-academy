@@ -100,7 +100,37 @@ export async function ensureSim(id) {
   /* Load the module (once) */
   let promise = loadCache.get(modulePath);
   if (!promise) {
-    promise = import(modulePath).catch((err) => {
+    /* Vite cannot reliably resolve variable dynamic-import paths in a
+       production build. Use explicit imports so every chunk gets a real
+       hashed asset name in dist and the browser never requests the source
+       filename (for example /assets/sims-b.js). */
+    const explicitImport = () => {
+      switch (modulePath) {
+        case './sims-a.js':
+          return import('./sims-a.js');
+        case './sims-b.js':
+          return import('./sims-b.js');
+        case './sims-c.js':
+          return import('./sims-c.js');
+        case './sims-d.js':
+          return import('./sims-d.js');
+        case './sims-e.js':
+          return import('./sims-e.js');
+        case './sims-ncert.js':
+          return import('./sims-ncert.js');
+        case './sims-more.js':
+          return import('./sims-more.js');
+        case './sims-realism.js':
+          return import('./sims-realism.js');
+        case './sims3d-a.js':
+          return import('./sims3d-a.js');
+        case './sims3d-b.js':
+          return import('./sims3d-b.js');
+        default:
+          throw new Error(`Unknown simulation module: ${modulePath}`);
+      }
+    };
+    promise = explicitImport().catch((err) => {
       console.error('[Sims.ensure] Failed to load', modulePath, err);
       loadCache.delete(modulePath);
       throw err;
