@@ -191,8 +191,11 @@ jobs:
           # The Edge Function runs in the background for the test step;
           # --no-verify-jwt lets every request reach the function's own
           # authorization logic (getUser + confirm word), which is exactly
-          # what delete-account.test.mjs proves. Production deployment uses
-          # the platform default.
+          # what delete-account.test.mjs proves. The hosted project mirrors
+          # this: "Verify JWT with legacy secret" is OFF there, because its
+          # current signing key is ECC P-256 and the legacy gate only reads
+          # HS256-format tokens (Supabase 401 troubleshooting). The function's
+          # own getUser() check is the gate; set 2026-12-19 during setup.
           supabase functions serve delete-account --no-verify-jwt > /tmp/functions.log 2>&1 &
           FN_PID=$!
           READY=0

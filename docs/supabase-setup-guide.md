@@ -1,77 +1,77 @@
 # Supabase setup guide — taking PhysiX Academy live
 
-> A plain-English guide for the owner. Everything else is built and tested.
-> The one thing standing between here and live accounts is a free Supabase
-> project — the database and login system your account feature will use. This
-> guide explains what that is, what you do, and what I do. **No coding is
-> needed from you**, though one part is technical; I will walk you through it
-> step by step so you never have to figure anything out alone.
+> A plain-English guide for the owner. **Status: Parts 1 and 2 are DONE**
+> (2026-12-19 — you signed in, and I set everything up in the Supabase panel).
+> What remains is Part 3: your choices on the legal pages and saying "go live."
+
+## Where things stand (2026-12-19)
+
+- **The project exists:** `physix-academy`, in **Mumbai** (closest to your
+  students), on the **Free** plan — no card, no charges.
+  Its address is `https://mnxwdipqtbjklgcjrqke.supabase.co`.
+- **Login settings are set:** email login on, email confirmation on, passwords
+  must be at least 12 characters, and confirmation/reset emails are allowed to
+  return only to `https://physix-academy.vercel.app/auth-callback.html`.
+- **The database tables are in:** the progress tables, the classroom tables and
+  the secure functions that save/read them — all with row-level security on
+  (every student can only ever see their own rows).
+- **The "delete my account" function is deployed** and tested: it refuses
+  strangers (401), refuses the wrong method (405), and only deletes after the
+  signed-in student types the confirmation word.
+- **Nothing on the live website changed.** The account feature is still behind
+  its off switch, so students see exactly the same site as before. No extra
+  network requests, no new pages visible.
+- **Your secret key was never seen, copied, or stored** — only the public
+  Project URL and publishable key were used.
 
 ## The big picture
 
-- **What is already done:** accounts, cloud sync, migration, conflict review,
-  data export, and account deletion are all built, tested, and sitting behind a
-  safety switch on the live site. Students see no change until you choose to
-  turn it on. Nothing is broken or half-finished.
 - **What Supabase is:** a free cloud service that stores accounts and progress
   and handles sign-in, password reset, and email confirmation. Think of it as
-  the back office your account feature rents.
-- **What is left, in order:**
-  1. You create a free Supabase project. (~30 minutes, no code.)
-  2. The database tables and the secure "delete account" function are set up
-     inside it. (Copy-paste; I prepare every step and stay with you.)
-  3. You read and approve the Privacy and Terms pages.
-  4. You say "go live," and I flip the switch and verify everything.
+  the back office the account feature rents.
+- **What is already done:** accounts, cloud sync, migration, conflict review,
+  data export, and account deletion are built, tested, and sitting behind the
+  safety switch. The Supabase back office behind them is now configured too.
 
-## Part 1 — What you do (about 30 minutes, no coding)
+## What is left (Part 3 — only you can decide)
 
-1. **Create a free Supabase account** at supabase.com with your email. The free
-   tier is enough to start; you do not need a credit card to begin.
-2. **Create a new project.** Name it something like `physix-academy` and choose
-   a region close to your students — **Mumbai** or **Singapore** is ideal for
-   India. Supabase then builds your project (a few minutes).
-3. **Send me two values** from _Project Settings → API_:
-   - the **Project URL** (it looks like `https://abcd1234.supabase.co`), and
-   - the **publishable / anon key** (a long public string).
-   - **Never send me the "secret" or `service_role` key.** That is a master key.
-     It should never be shared, committed, or needed by the website. I will tell
-     you exactly where each one lives so there is no confusion.
-4. **Switch on email login and three settings.** I will give you the exact
-   clicks: enable the Email provider, set the minimum password length to 12,
-   and add your site's `auth-callback.html` page to the redirect allow-list so
-   confirmation and reset emails work.
+1. Read and approve the Privacy and Terms pages (draft updated to match the
+   shipped features).
+2. Say "go live": I then point the site at your Supabase project, run a safe
+   staging check against it, and flip the switch. Opening registration stays
+   off until you say so.
 
-## Part 2 — The technical part (I prepare it; you or I run it)
+## Reference — how the pieces were set up
 
-Your account feature needs two things created **inside your Supabase project**:
-
-- **The database tables** that store progress. The exact SQL is already written
-  and tested — it is pasted into Supabase's SQL editor and run once.
-- **One small cloud function** that deletes an account securely. The code is
-  already written and tested — it is deployed to Supabase.
-
-Both are copy-paste jobs, but they happen inside _your_ Supabase project, so
-they need someone logged in to do them. **When you are ready, I will hand you
-the exact SQL and the click-by-click steps, and I will stay on the line with
-you through the whole thing.** You will not be left guessing, and you do not
-need to understand the code to carry it out.
-
-## Part 3 — What I do after that
-
-- Point the website at your project with a single, reviewed switch-flip change.
-- Run the complete test suite against your real project in a safe staging pass
-  before anything is public.
-- Give you a short go-live checklist. You approve; accounts open.
+1. **Supabase account and project.** You signed in at supabase.com and I
+   created the free organization and the `physix-academy` project (region
+   South Asia — Mumbai, Free plan). The database password was generated by
+   Supabase and never left the panel.
+2. **Two public values.** The Project URL
+   (`https://mnxwdipqtbjklgcjrqke.supabase.co`) and the publishable key
+   (`sb_publishable_…`) are captured for the switch-flip change. The **secret
+   key** is never shared and never stored in the code — if anyone ever asks
+   you for the secret key, that is a red flag.
+3. **Login settings.** Email provider on; Confirm email on; minimum password
+   length 12; Site URL `https://physix-academy.vercel.app`; redirect allow-list
+   `https://physix-academy.vercel.app/auth-callback.html`.
+4. **Database tables and functions.** The four migration files
+   (`supabase/migrations/0001`–`0004`) were run once in Supabase's SQL editor.
+   A verification query confirmed 6 tables (all with Row Level Security on)
+   and 12 functions.
+5. **Delete-account function.** Deployed from the dashboard editor. The
+   dashboard's legacy "Verify JWT" gate is switched off because the project
+   uses the newer signing keys it cannot read; the function verifies the
+   caller itself (same behaviour the CI tests prove). A live check confirmed
+   it answers 401 to strangers and 405 to non-POST requests.
 
 ## Security, in one line
 
 The **publishable key** is safe to share — it is public and locked down by
 database rules. The **secret key** is never shared, never stored in the code,
-and never needed by the site. If anyone ever asks you for the secret key, that
-is a red flag.
+and never needed by the site.
 
 ## Your call
 
 None of this has to happen today. The site is safe and unchanged until you act.
-When you are ready, just say so — I will walk you through Part 1 live, then
-prepare the exact steps for Part 2 and be with you for all of it.
+When you are ready, just say so — I will walk you through the last steps.
