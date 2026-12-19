@@ -111,6 +111,19 @@ export async function getCloudProgress() {
   return { row: data || null, error: error || null };
 }
 
+/* Read the signed-in user's own revision-archive rows for the account data
+   export (blueprint 14.1): RLS scopes this to auth.uid(), newest first,
+   capped at the 20-row archive budget. Returns { rows, error }. */
+export async function getCloudRevisions() {
+  const c = await getClient();
+  const { data, error } = await c
+    .from('progress_revisions')
+    .select('id, replaced_revision, previous_sections, payload_bytes, client_id, replaced_at')
+    .order('id', { ascending: false })
+    .limit(20);
+  return { rows: data || [], error: error || null };
+}
+
 export async function updatePassword(password) {
   const c = await getClient();
   return c.auth.updateUser({ password });

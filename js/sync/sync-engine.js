@@ -296,6 +296,15 @@ async function cycle(opts = {}) {
   running = true;
   try {
     const st = (await store.getState()) || {};
+    /* Read the mode from local state BEFORE touching the session. getSession
+       acquires the SDK's auth lock (it shares _acquireLock with updateUser),
+       and a cycle that cannot sync anyway - mode is not syncBound - must not
+       hold that lock: doing so could starve a concurrent updateUser (the
+       account recovery flow) until its lock acquire times out. The CI-only
+       recovery flake on 2c7de58 traced to exactly this contention. */
+    if (st.mode !== 'syncBound') {
+      return noteStatus('not-synced', { mode: st.mode || null });
+    }
     const session = await getSession().catch(() => null);
     if (!session || !session.user || !session.user.id) {
       return noteStatus('signed-out');
@@ -304,7 +313,7 @@ async function cycle(opts = {}) {
       await store.setState({ dirty: true }).catch(() => {});
       return noteStatus('offline');
     }
-    if (st.mode !== 'syncBound' || st.accountId !== session.user.id) {
+    if (st.accountId !== session.user.id) {
       return noteStatus('not-synced', { mode: st.mode || null });
     }
     const base = await store.getBase(session.user.id);

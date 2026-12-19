@@ -30,6 +30,7 @@ import {
   updatePassword,
   mapAuthError,
   getCloudProgress,
+  getCloudRevisions,
   getClient
 } from './auth-client.js';
 import { bootSync } from './boot.js';
@@ -511,6 +512,18 @@ async function renderSignedIn(session, gen) {
       <p class="small muted" style="margin:.8rem 0 0">Signing out never touches the
         progress saved on this device.</p>
     </div>
+
+    <div class="card" style="margin-top:1rem">
+      <h3 style="margin-top:0">Your data</h3>
+      <p class="small muted" style="margin:.2rem 0 .8rem">Download a copy of your
+        progress. The account export also includes your cloud snapshot and
+        revision archive. Downloading never uploads or shares anything.</p>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+        <button type="button" class="btn" id="acct-export-progress">Progress backup (.json)</button>
+        <button type="button" class="btn" id="acct-export-account">Account data export (.json)</button>
+      </div>
+      <p class="small muted" id="acct-export-msg" aria-live="polite" style="margin:.6rem 0 0"></p>
+    </div>
   </div>`;
 
   const host = App.el;
@@ -612,6 +625,12 @@ async function renderSignedIn(session, gen) {
   if (confBtn) {
     confBtn.addEventListener('click', () => openConflictReview(confBtn));
   }
+
+  /* data export (14.1) */
+  const expProgress = document.getElementById('acct-export-progress');
+  const expAccount = document.getElementById('acct-export-account');
+  if (expProgress) expProgress.addEventListener('click', () => exportProgressBackup());
+  if (expAccount) expAccount.addEventListener('click', () => exportAccountData());
 
   /* 19.3 step 4: a fresh sign-in with no cloud binding opens the preview
      once per page load; declining or closing leaves the card above. */
@@ -1414,6 +1433,95 @@ function openConflictReview(trigger) {
   renderConflictList(document.getElementById('acct-review-body'), unresolvedConflicts());
   const firstBtn = bd.querySelector('button:not([disabled])');
   if (firstBtn) firstBtn.focus();
+}
+
+/* ---------- data export (blueprint 14.1) ---------- */
+
+/* Browser-side download: Blob + temporary object URL, revoked after.
+   No server endpoint, no upload - the file is assembled entirely here. */
+function downloadJson(filename, obj) {
+  const payload = JSON.stringify(obj, null, 2);
+  const blob = new Blob([payload], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function exportMsg(text) {
+  const el = document.getElementById('acct-export-msg');
+  if (el) el.textContent = text || '';
+}
+
+/* Progress backup: always available, the existing envelope, unchanged so
+   the current import and the Phase 4A tests keep working. */
+async function exportProgressBackup() {
+  exportMsg('');
+  try {
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadJson('physix-academy-progress-' + stamp + '.json', Store.exportBackup());
+    toast('Progress backup downloaded.');
+  } catch (e) {
+    exportMsg('Could not create the backup file.');
+  }
+}
+
+/* Account data export: the 14.1 envelope - account + cloud snapshot +
+   revisions + local backup. Never includes a token, key or password hash.
+   Offline: the local backup still downloads and the message says the cloud
+   part needs a connection (retry = press the button again). */
+async function exportAccountData() {
+  exportMsg('Preparing your export…');
+  const session = await getSession().catch(() => null);
+  const user = (session && session.user) || {};
+  const account = {
+    email: user.email || null,
+    userId: user.id || null,
+    createdAt: user.created_at || null
+  };
+
+  let cloud = null;
+  let cloudNote = null;
+  try {
+    const { row, error } = await getCloudProgress();
+    if (error) throw error;
+    if (row) {
+      const { rows, error: revErr } = await getCloudRevisions();
+      if (revErr) throw revErr;
+      cloud = {
+        schemaVersion: 1,
+        revision: row.revision,
+        updatedAt: row.updated_at,
+        sections: row.sections,
+        revisions: rows
+      };
+    }
+  } catch (e) {
+    cloudNote =
+      'Cloud data needs a connection and was not included. Your local backup is in this file - press the button again once you are online to add the cloud snapshot.';
+  }
+
+  try {
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadJson('physix-account-export-' + stamp + '.json', {
+      app: 'PhysiX Academy',
+      kind: 'account-export',
+      v: 1,
+      exportedAt: new Date().toISOString(),
+      account,
+      cloud,
+      local: Store.exportBackup()
+    });
+    exportMsg(cloudNote || 'Account data export downloaded.');
+    if (cloudNote) toast('Export downloaded - local data only.');
+    else toast('Account data export downloaded.');
+  } catch (e) {
+    exportMsg('Could not create the export file.');
+  }
 }
 
 /* Defensive: the router checks the flag before importing this module,

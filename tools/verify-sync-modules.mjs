@@ -40,6 +40,10 @@
  *      review dialog; keep-local / use-cloud / keep-both / edit resolve
  *      through a guarded swap, every record stays resolved with both
  *      versions preserved, and the badge clears when none remain.
+ *   10. data export      - the progress backup and the 14.1 account
+ *      envelope (account + cloud sections/revisions + local) download
+ *      client-side with dated filenames, and no token, key or hash ever
+ *      appears in the file.
  *
  * RUN:  node tools/verify-sync-modules.mjs [http://127.0.0.1:4311]
  * Env:  PW_CHANNEL (default chrome; CI sets chromium), NODE_PATH for the
@@ -49,6 +53,8 @@
  */
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
 
 function loadPlaywright() {
   try {
@@ -266,6 +272,25 @@ async function engineEnv(scenario) {
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify(rows)
+        });
+        return;
+      }
+      /* getCloudRevisions: a normal array select (no maybeSingle), so the
+         mock returns an array. One representative archive row. */
+      if (url.includes('/rest/v1/progress_revisions')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([
+            {
+              id: 1,
+              replaced_revision: 1,
+              previous_sections: { notes: { 'old-lesson': 'old text' } },
+              payload_bytes: 52,
+              client_id: 'dev-old',
+              replaced_at: '2026-01-01T00:00:00Z'
+            }
+          ])
         });
         return;
       }
@@ -1770,6 +1795,146 @@ try {
     );
     await env.context.close();
   }
+
+  /* ============ SUITE 10: data export (blueprint 14.1) ============ */
+  console.log('\n== 10. data export — account envelope and progress backup ==');
+  {
+    const env = await engineEnv('mig-row');
+    const page = env.page;
+
+    /* Capture a browser download: click, wait for the download event, save
+       it to a temp file, parse the JSON. */
+    const captureDownload = async (selector) => {
+      const [download] = await Promise.all([
+        page.waitForEvent('download', { timeout: 20000 }),
+        page.click(selector)
+      ]);
+      const tmp = path.join(
+        os.tmpdir(),
+        'physix-export-' + Date.now() + '-' + Math.random().toString(16).slice(2) + '.json'
+      );
+      await download.saveAs(tmp);
+      const text = fs.readFileSync(tmp, 'utf8');
+      try {
+        fs.unlinkSync(tmp);
+      } catch (e) {
+        /* best effort cleanup */
+      }
+      return { filename: download.suggestedFilename(), obj: JSON.parse(text) };
+    };
+
+    /* Seed a bound device (no migration dialog) with local progress. The
+       cloud row comes from the mig-row mock; revisions from the
+       progress_revisions mock. */
+    await page.evaluate(async (id) => {
+      const { Store } = await import('/js/utils.js');
+      const schema = await import('/js/sync/sync-schema.js');
+      const store = await import('/js/sync/sync-store.js');
+      Store.data.completed = Object.assign({}, Store.data.completed, {
+        'l1.exp': 1700000000000
+      });
+      Store.data.notes = Object.assign({}, Store.data.notes, { 'exp-note': 'export note' });
+      const secs = schema.collectSections(Store.data);
+      const hashes = await schema.hashSections(secs);
+      await store.setState({
+        deviceId: 'test-device',
+        accountId: id,
+        mode: 'syncBound',
+        lastRevision: 1,
+        dirty: false
+      });
+      await store.setBase(id, { revision: 1, sections: secs, section_hashes: hashes });
+    }, MOCK_ACCOUNT_ID);
+
+    await page.evaluate(() => {
+      window.location.hash = '#/account';
+    });
+    await waitUntil(page, () => !!document.getElementById('tab-signin'), null, 20000);
+    await page.fill('#acct-si-email', 'test@example.com');
+    await page.fill('#acct-si-pw', 'goodpassword123');
+    await page.click('#acct-si-btn');
+    const cardSeen = await waitUntil(
+      page,
+      () =>
+        !!document.getElementById('acct-export-progress') &&
+        !!document.getElementById('acct-export-account'),
+      null,
+      25000
+    );
+    ok('the Your data card renders for a signed-in user', cardSeen);
+
+    /* progress backup */
+    const prog = await captureDownload('#acct-export-progress');
+    ok(
+      'progress backup has the dated filename',
+      /^physix-academy-progress-\d{4}-\d{2}-\d{2}\.json$/.test(prog.filename),
+      prog.filename
+    );
+    ok(
+      'progress backup is the unchanged envelope',
+      prog.obj && prog.obj.kind === 'progress-backup' && prog.obj.app === 'PhysiX Academy',
+      String(prog.obj && prog.obj.kind)
+    );
+
+    /* account data export */
+    const acct = await captureDownload('#acct-export-account');
+    ok(
+      'account export has the dated filename',
+      /^physix-account-export-\d{4}-\d{2}-\d{2}\.json$/.test(acct.filename),
+      acct.filename
+    );
+    ok(
+      'account export is the 14.1 envelope',
+      acct.obj && acct.obj.kind === 'account-export' && acct.obj.v === 1,
+      String(acct.obj && acct.obj.kind)
+    );
+    ok(
+      'the account block carries email and user id',
+      acct.obj.account &&
+        acct.obj.account.email === 'test@example.com' &&
+        !!acct.obj.account.userId,
+      JSON.stringify(acct.obj && acct.obj.account)
+    );
+    ok(
+      'the cloud block carries the mocked row',
+      acct.obj.cloud &&
+        acct.obj.cloud.revision === 3 &&
+        acct.obj.cloud.sections &&
+        acct.obj.cloud.sections.notes &&
+        acct.obj.cloud.sections.notes['cloud-lesson'] === 'cloud note text',
+      JSON.stringify(acct.obj && acct.obj.cloud && acct.obj.cloud.revision)
+    );
+    ok(
+      'the cloud revisions are an array from the archive',
+      Array.isArray(acct.obj.cloud && acct.obj.cloud.revisions) &&
+        acct.obj.cloud.revisions.length === 1,
+      JSON.stringify(acct.obj && acct.obj.cloud && acct.obj.cloud.revisions)
+    );
+    ok(
+      'the local block is the progress backup with planted data',
+      acct.obj.local &&
+        acct.obj.local.kind === 'progress-backup' &&
+        acct.obj.local.data &&
+        acct.obj.local.data.notes &&
+        acct.obj.local.data.notes['exp-note'] === 'export note',
+      JSON.stringify(acct.obj && acct.obj.local && acct.obj.local.data && acct.obj.local.data.notes)
+    );
+    const raw = JSON.stringify(acct.obj);
+    ok(
+      'no token, key or password hash anywhere in the export',
+      !raw.includes('mock-access-token') &&
+        !raw.includes('mock-refresh-token') &&
+        !raw.includes('mock-publishable-key'),
+      'leak check'
+    );
+
+    ok(
+      'no console errors in the export suite',
+      env.errs.length === 0,
+      env.errs.slice(0, 2).join(' | ')
+    );
+    await env.context.close();
+  }
 } finally {
   await browser.close();
 }
@@ -1783,5 +1948,6 @@ if (failed.length) {
 }
 console.log(
   'Flag-off parity, IndexedDB store, mocked auth, engine cycles, ' +
-    'callback page, account views, migration flows and conflict review all verified.'
+    'callback page, account views, migration flows, conflict review and ' +
+    'data export all verified.'
 );
