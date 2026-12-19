@@ -6,6 +6,14 @@
 > (gates D8/D13). It is a technical drafting aid, not legal advice; qualified legal
 > review (India DPDP Act 2023 + DPDP Rules 2025, and child-privacy rules for any
 > jurisdictions the owner wants to allow) is an owner gate.
+>
+> **Build status (2026-12-19):** the full account feature set - sign-up, email
+> confirmation, sign-in, cloud sync, migration preview, conflict review, data
+> export, account deletion and local erase - is implemented and test-verified
+> behind a disabled feature flag (dark build). The live `privacy.html` and
+> `terms.html` are accurate for the current no-accounts reality and stay
+> unchanged until the owner approves publishing this rewrite and enables
+> registration (gates D8/D13).
 
 ## 1. What changes when accounts launch
 
@@ -49,8 +57,9 @@
 > **Your choices.** At any time you can: download all of your progress and
 > account data as a JSON file, turn sync off and keep learning locally, sign out
 > of all devices, or delete your account — which permanently erases your cloud
-> progress and login, immediately in our primary database. Device-local data can
-> be erased from the progress page. If backups are enabled on our database plan,
+> progress and login, immediately in our primary database, after you re-enter
+> your password and type DELETE. An optional checkbox on that page also erases
+> the data saved on this device. If backups are enabled on our database plan,
 > deleted data may persist in encrypted provider backups only until the backup
 > expires (at most 7 days).
 >
@@ -58,17 +67,20 @@
 > Provider security logs are kept per their plans (short retention on free
 > tiers; up to 7 days on paid tiers).
 
-## 3. Draft children's section (pending owner decision D8)
+## 3. Draft children's section (D8 DECIDED: defer - registration stays closed)
 
-> **Students under 18.** [Choose one before launch — owner decision D8:]
+> **Students under 18.** D8 was decided as DEFER on 2026-12-18: public
+> registration stays closed until the legal review is complete, so option C
+> below is the policy in force. Options A and B remain future choices if the
+> owner revisits this with counsel.
 >
 > - **(A)** Accounts are for users 18 and over. If you are under 18, you can keep
 >   using PhysiX Academy without an account; local progress works the same.
 > - **(B)** If you are under 18, we must receive verifiable consent from your
 >   parent or guardian before you create an account; [consent flow to be
 >   designed and legally reviewed before enabling].
-> - **(C)** Account registration is currently invite-only / closed while we
->   complete this review.
+> - **(C — IN FORCE, D8 defer)** Account registration is currently invite-only /
+>   closed while we complete this review.
 >
 > We do not track children for advertising, do not run behavioural profiling, and
 > do not sell data — for any user, of any age.
@@ -90,15 +102,44 @@
 > Optional accounts save your progress to the cloud. Analytics cookies stay off
 > unless you accept. [Learn more](privacy.html)
 
-## 6. Facts the final text must match (implementation contracts)
+## 6. Facts the final text must match (implementation contracts, all test-verified)
 
-- Registration collects **email + password only**; no name/class/DOB (blueprint 15.3).
-- Synced sections exclude device settings, local profile, tutor history, and the
-  in-progress assessment session (blueprint 7.2).
+- Registration collects **email + password only**; no name, class, phone or DOB
+  (blueprint 15.3). Password minimum 12 characters, enforced client-side.
+- Synced sections exclude device settings, local profile, tutor history, game
+  score, and the in-progress assessment session (blueprint 7.2).
 - Password reset and email verification redirect through an analytics-free
-  callback page so verification codes never appear in analytics URLs.
-- Deletion removes the auth user and both cloud tables via cascade immediately;
-  provider backup retention (if Pro) is disclosed as above.
-- Export produces a downloadable JSON with no tokens or secrets.
+  callback page (`auth-callback.html`) so PKCE codes never appear in analytics
+  URLs; that page loads no third-party or analytics scripts at all.
+- Cloud sync is **preview-first**: a fresh sign-in shows a local-vs-cloud preview
+  and writes nothing until the student confirms; every migration takes a local
+  backup before it touches anything.
+- Conflicts never discard data: both versions are kept and the student chooses
+  (keep local / use cloud / keep both / edit).
+- **Deletion** requires password re-auth plus a typed DELETE, then removes the
+  auth user and both cloud tables via cascade immediately; provider backup
+  retention (if Pro) is disclosed as above. An optional checkbox erases
+  device-local data: progress, both IndexedDB stores, and the local UX keys
+  (profile name, tutor history, game score). It does NOT touch the analytics
+  consent flag, which stays a separate cookie-banner decision.
+- **Export** produces downloadable JSON with no tokens, keys or password hashes:
+  a progress backup, and an account export bundling account info, the cloud
+  snapshot + revision archive, and the local backup.
 - The privacy contact/grievance address must be supplied by the owner before
   publication (gate D8) — placeholder: `[grievance contact to be provided]`.
+
+## 7. Data inventory (the published policy must match this)
+
+| Data                                                                                                                | Where stored                                            | Synced to cloud?          |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------- |
+| Email + password hash                                                                                               | Supabase Auth (password only as a hash; never app code) | Yes (Auth)                |
+| Learning progress: lessons, quiz answers, notes, lab observations, achievements, streaks, study time, simulator use | Browser Store + cloud `user_progress` + local backups   | Yes, only with an account |
+| Archive of overwritten sections (bounded: 20 rows / 256 KB per user)                                                | Cloud `progress_revisions`                              | Yes (account only)        |
+| Device id, sync state, local backups, conflict archive                                                              | Browser IndexedDB only (`physix-sync`)                  | No                        |
+| Local profile name, tutor history, game score, device settings, in-progress assessment                              | Browser localStorage / IndexedDB only                   | No                        |
+| Analytics consent flag                                                                                              | Browser localStorage only                               | No                        |
+| Request metadata (IP, user agent, timestamps)                                                                       | Supabase / Vercel / SMTP provider logs                  | Provider-side only        |
+
+Notes and lab observations are free text the student controls; the policy tells
+them not to put sensitive personal information in them. No public profiles, no
+advertising, no data selling, for any user of any age.
