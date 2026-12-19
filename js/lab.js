@@ -44,7 +44,7 @@ export function cleanupLab() {
 
 /* ---------- Router entry point ------------------------------------------- */
 
-export function viewLab(id) {
+export async function viewLab(id) {
   cleanupLab();
   if (!id) {
     viewLabSelection();
@@ -55,7 +55,7 @@ export function viewLab(id) {
     viewLabNotFound(id);
     return;
   }
-  viewLabExperiment(exp);
+  await viewLabExperiment(exp);
 }
 
 /* ---------- Experiment selection ----------------------------------------- */
@@ -92,7 +92,7 @@ function viewLabSelection() {
 
 /* ---------- Experiment workspace ----------------------------------------- */
 
-function viewLabExperiment(exp) {
+async function viewLabExperiment(exp) {
   App.el.innerHTML = `
     <div class="wrap lab-root">
       <div class="page-head">
@@ -154,12 +154,50 @@ function viewLabExperiment(exp) {
 
   /* Mount the simulation */
   const slot = App.el.querySelector('.sim-slot');
-  const result = Sims.mount(exp.simId, slot);
+  const result = await Sims.mount(exp.simId, slot);
   if (!result) {
     App.el.innerHTML = `<div class="wrap"><div class="empty-state"><div class="big">🚧</div><h2>Simulation could not be mounted</h2><p><a href="#/lab">Back to experiments</a></p></div></div>`;
     return;
   }
-  const { controls, graph } = result;
+  const controls = result;
+  const graphs = Array.isArray(result.graphs) ? result.graphs : [];
+  const graph = {
+    series: graphs.flatMap((g) => (Array.isArray(g.series) ? g.series : [])),
+    byId: Object.fromEntries(
+      graphs.flatMap((g) => (Array.isArray(g.series) ? g.series : []).map((s) => [s.id, s]))
+    ),
+    timeRange(id) {
+      for (const g of graphs) {
+        if (g.series?.some((s) => s.id === id) && typeof g.timeRange === 'function') {
+          const range = g.timeRange(id);
+          if (range) return range;
+        }
+      }
+      return null;
+    },
+    valueAt(id, t) {
+      for (const g of graphs) {
+        if (g.series?.some((s) => s.id === id) && typeof g.valueAt === 'function') {
+          const value = g.valueAt(id, t);
+          if (value) return value;
+        }
+      }
+      return null;
+    },
+    setVisible(id, visible) {
+      for (const g of graphs) {
+        if (typeof g.setVisible === 'function') g.setVisible(id, visible);
+      }
+    },
+    reset() {
+      graphs.forEach((g) => {
+        if (typeof g.reset === 'function') g.reset();
+      });
+    },
+    destroy() {
+      controls.destroy?.();
+    }
+  };
 
   lab = {
     exp,
@@ -177,7 +215,8 @@ function viewLabExperiment(exp) {
      hide or show a series at any moment, and push() stops recording a hidden
      series, so which series a trial contains is decided when the student
      captures it - never at workspace-creation time. */
-  const currentVisibleSeries = () => graph.series.filter((s) => s.visible);
+  const currentVisibleSeries = () =>
+    graph && Array.isArray(graph.series) ? graph.series.filter((s) => s && s.visible) : [];
 
   const btnCap = $('#btn-cap', App.el);
   const btnClear = $('#btn-clear', App.el);
@@ -428,8 +467,7 @@ function viewLabExperiment(exp) {
        or if the batch is interrupted. */
     const sliderInput = findSlider(paramDef);
     const originalSliderValue = sliderInput ? sliderInput.value : null;
-    const originalPaused = lab.controls.isPaused();
-    const originalStep = lab.controls.stepSeconds;
+    const originalPaused = !lab.controls.playing();
     let originalTime = 0;
     if (typeof lab.getTime === 'function') {
       const t = lab.getTime();
@@ -448,9 +486,8 @@ function viewLabExperiment(exp) {
        deterministic from the first trial. */
     lab.controls.pause();
 
-    /* Force the fixed physics timestep for the batch. 120 x 1/60 s = 2 s of
-       simulated time. The student's step size is restored in `finally`. */
-    lab.controls.setStepSeconds(lab.controls.FIXED_DT);
+    /* Workstation runs one fixed 1/60 s physics step per step(). It also
+       pauses automatically for deterministic sweep trials. */
 
     try {
       for (let i = 0; i < runs; i++) {
@@ -529,16 +566,13 @@ function viewLabExperiment(exp) {
            samples - without storing internal state. Advance in five-second
            chunks so a long run does not repaint once per sub-step. */
         lab.controls.pause();
-        lab.controls.setStepSeconds(lab.controls.FIXED_DT);
         lab.controls.reset();
-        let remaining = Math.max(0, Math.round(originalTime / lab.controls.FIXED_DT));
+        const fixedDt = 1 / 60;
+        let remaining = Math.max(0, Math.round(originalTime / fixedDt));
         while (remaining > 0) {
-          const chunk = Math.min(remaining, 300);
-          lab.controls.setStepSeconds(chunk * lab.controls.FIXED_DT);
           lab.controls.step();
-          remaining -= chunk;
+          remaining -= 1;
         }
-        lab.controls.setStepSeconds(originalStep);
         if (originalPaused) lab.controls.pause();
         else lab.controls.play();
       }
