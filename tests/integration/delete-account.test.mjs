@@ -45,8 +45,8 @@ const H = 'ab'.repeat(32);
 const GATEWAY_TRANSIENT = new Set([502, 503, 504]);
 const RETRY_DELAYS_MS = [250, 500, 1000, 2000, 3000];
 
-async function invoke(token, body, method = 'POST') {
-  const headers = { 'content-type': 'application/json', apikey: ANON };
+async function invoke(token, body, method = 'POST', extraHeaders = {}) {
+  const headers = { 'content-type': 'application/json', apikey: ANON, ...extraHeaders };
   if (token) headers.Authorization = `Bearer ${token}`;
   let lastProblem = null;
   for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
@@ -58,7 +58,7 @@ async function invoke(token, body, method = 'POST') {
       res = await fetch(`${FUNCTIONS}/delete-account`, {
         method,
         headers,
-        body: method === 'GET' ? undefined : JSON.stringify(body ?? {})
+        body: method === 'GET' || method === 'OPTIONS' ? undefined : JSON.stringify(body ?? {})
       });
     } catch (err) {
       lastProblem = err;
@@ -75,7 +75,7 @@ async function invoke(token, body, method = 'POST') {
     } catch {
       data = text;
     }
-    return { status: res.status, data };
+    return { status: res.status, data, headers: res.headers };
   }
   throw new Error(
     `delete-account unreachable after ${RETRY_DELAYS_MS.length + 1} attempts: ${lastProblem?.message ?? 'unknown'}`
@@ -157,6 +157,49 @@ it('rejects non-POST methods', async () => {
   const res = await invoke(token, null, 'GET');
   assert.equal(res.status, 405);
   assert.equal(res.data?.error, 'method_not_allowed');
+});
+
+const PROD_ORIGIN = 'https://physix-academy.vercel.app';
+const DEV_ORIGIN = 'http://localhost:4311';
+
+it('answers CORS preflight for the production and localhost dev origins', async () => {
+  for (const origin of [PROD_ORIGIN, DEV_ORIGIN]) {
+    const res = await invoke(null, null, 'OPTIONS', {
+      Origin: origin,
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'apikey,authorization,content-type'
+    });
+    assert.equal(res.status, 204, `${origin}: ${JSON.stringify(res.data)}`);
+    assert.equal(res.headers.get('access-control-allow-origin'), origin);
+    const methods = res.headers.get('access-control-allow-methods') || '';
+    assert.match(methods, /POST/);
+    assert.match(methods, /OPTIONS/);
+    const allowHeaders = (res.headers.get('access-control-allow-headers') || '').toLowerCase();
+    for (const h of ['authorization', 'apikey', 'content-type', 'x-client-info']) {
+      assert.ok(allowHeaders.includes(h), `preflight must allow ${h}: ${allowHeaders}`);
+    }
+  }
+});
+
+it('does not grant CORS to any other origin', async () => {
+  const evil = 'https://evil.example';
+  const pre = await invoke(null, null, 'OPTIONS', {
+    Origin: evil,
+    'Access-Control-Request-Method': 'POST'
+  });
+  assert.equal(pre.status, 403);
+  assert.equal(pre.headers.get('access-control-allow-origin'), null);
+
+  /* A disallowed origin still gets no ACAO on a normal response. */
+  const post = await invoke(null, { confirm: 'DELETE' }, 'POST', { Origin: evil });
+  assert.equal(post.status, 401);
+  assert.equal(post.headers.get('access-control-allow-origin'), null);
+});
+
+it('includes the allowed origin on responses to the site', async () => {
+  const res = await invoke(null, { confirm: 'DELETE' }, 'POST', { Origin: PROD_ORIGIN });
+  assert.equal(res.status, 401);
+  assert.equal(res.headers.get('access-control-allow-origin'), PROD_ORIGIN);
 });
 
 it('rejects a request without a JWT', async () => {
