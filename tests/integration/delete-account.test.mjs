@@ -33,22 +33,53 @@ const it = (name, fn) => (SKIP ? test(name, { skip: SKIP_REASON }, fn) : test(na
 
 const H = 'ab'.repeat(32);
 
+/* The local functions gateway (Kong -> edge-runtime container) can answer
+ * 502/503/504 for a moment while the container is busy or restarting. The
+ * test files run as parallel processes and classroom.test.mjs drives a heavy
+ * capacity loop in another one: CI run 50465387210 got a one-off 502 on the
+ * first Edge Function call after that loop, while the very next call (18 ms
+ * later) passed. Those statuses come from the gateway, never from the
+ * function, so the request never ran and is safely re-issued up to 5 times
+ * with backoff (about 7 s). A real outage still fails on the final attempt;
+ * a real function error is any other status and returns immediately. */
+const GATEWAY_TRANSIENT = new Set([502, 503, 504]);
+const RETRY_DELAYS_MS = [250, 500, 1000, 2000, 3000];
+
 async function invoke(token, body, method = 'POST') {
   const headers = { 'content-type': 'application/json', apikey: ANON };
   if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(`${FUNCTIONS}/delete-account`, {
-    method,
-    headers,
-    body: method === 'GET' ? undefined : JSON.stringify(body ?? {})
-  });
-  const text = await res.text();
-  let data = null;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    data = text;
+  let lastProblem = null;
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+    if (attempt > 0) {
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt - 1]));
+    }
+    let res;
+    try {
+      res = await fetch(`${FUNCTIONS}/delete-account`, {
+        method,
+        headers,
+        body: method === 'GET' ? undefined : JSON.stringify(body ?? {})
+      });
+    } catch (err) {
+      lastProblem = err;
+      continue;
+    }
+    if (GATEWAY_TRANSIENT.has(res.status)) {
+      lastProblem = new Error(`gateway answered ${res.status}`);
+      continue;
+    }
+    const text = await res.text();
+    let data = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = text;
+    }
+    return { status: res.status, data };
   }
-  return { status: res.status, data };
+  throw new Error(
+    `delete-account unreachable after ${RETRY_DELAYS_MS.length + 1} attempts: ${lastProblem?.message ?? 'unknown'}`
+  );
 }
 
 async function rest(path, { method = 'GET', token, key, body } = {}) {
