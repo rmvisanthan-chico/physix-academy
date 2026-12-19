@@ -196,13 +196,13 @@ jobs:
           supabase functions serve delete-account --no-verify-jwt > /tmp/functions.log 2>&1 &
           FN_PID=$!
           READY=0
-          for i in $(seq 1 60); do
+          for i in $(seq 1 90); do
             code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:54321/functions/v1/delete-account || echo 000)
-            if [ "${code}" != "000" ]; then READY=1; break; fi
+            if [ "${code}" != "000" ] && [ "${code}" != "502" ] && [ "${code}" != "503" ] && [ "${code}" != "504" ]; then READY=1; break; fi
             sleep 2
           done
           if [ "${READY}" != "1" ]; then
-            echo "Edge Function never became ready:" >&2
+            echo "Edge Function never became ready (last status ${code}):" >&2
             tail -40 /tmp/functions.log >&2 || true
             kill ${FN_PID} 2>/dev/null || true
             exit 1

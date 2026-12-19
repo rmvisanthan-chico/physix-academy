@@ -52,8 +52,12 @@ async function useSim(sim, hold) {
      different route, and the sim links only exist there. Simple and explicit
      beats clever conditionals that quietly skip the setup. */
   await page.goto(`${BASE}/#/sims`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(450);
-  const link = await page.$(`a[href="#/sims/${sim}"]`);
+  /* Event-driven wait, not a fixed sleep: a loaded CI runner can render the
+     catalogue slower than any hard-coded delay (the 80a68a0 run missed the
+     link at 450ms). waitForSelector returns the moment the link exists. */
+  const link = await page
+    .waitForSelector(`a[href="#/sims/${sim}"]`, { timeout: 10000 })
+    .catch(() => null);
   if (!link) throw new Error(`no link to #/sims/${sim} on the catalogue page`);
   await link.click();
   /* wait for the sim to exist, THEN hold */
