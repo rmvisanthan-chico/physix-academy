@@ -78,9 +78,7 @@ body {
 body {
   margin: 0;
   font-family: var(--ff-body);
-  background:
-    radial-gradient(1200px 600px at 85% -10%, rgba(109, 93, 246, 0.14), transparent 55%),
-    radial-gradient(900px 500px at -10% 25%, rgba(34, 211, 238, 0.1), transparent 50%), var(--bg);
+  background: var(--bg);
   color: var(--txt);
   line-height: 1.6;
   min-height: 100vh;
