@@ -1,9 +1,9 @@
 /* Unit tests for js/cloud-config.js — the dark-build guard.
  *
  * These exist so an accidental flip of `enabled` (or a pasted secret) cannot
- * ride through a merge: the flag must be false and frozen, the shape must
- * hold, and the values must stay empty until an owner-approved commit fills
- * them (blueprint 9.1/19.1).
+ * ride through a merge: while accounts are not launched the flag must be
+ * false and frozen, the shape must hold, and only the public hosted-project
+ * values may appear (blueprint 9.1/19.1).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,14 +14,15 @@ test('the cloud flag is off and frozen', () => {
   assert.ok(Object.isFrozen(CLOUD_CONFIG));
 });
 
-test('config shape: public values only, empty until a project exists', () => {
+test('config holds only the public hosted-project values', () => {
   assert.deepEqual(Object.keys(CLOUD_CONFIG).sort(), [
     'enabled',
     'supabasePublishableKey',
     'supabaseUrl'
   ]);
-  assert.equal(CLOUD_CONFIG.supabaseUrl, '');
-  assert.equal(CLOUD_CONFIG.supabasePublishableKey, '');
+  assert.equal(CLOUD_CONFIG.supabaseUrl, 'https://mnxwdipqtbjklgcjrqke.supabase.co');
+  assert.match(CLOUD_CONFIG.supabasePublishableKey, /^sb_publishable_[A-Za-z0-9_-]{20,}$/);
+  assert.ok(!CLOUD_CONFIG.supabasePublishableKey.startsWith('sb_secret_'));
 });
 
 test('the flag cannot be mutated by a stray assignment', () => {
