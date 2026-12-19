@@ -5,10 +5,14 @@
 > bottom is what a professional should confirm before registration opens.
 > Decision owner: **you**. Recorded in `docs/phase4b-decisions.md` (D8).
 >
-> **Update (2026-12-19):** the owner chose to **review the minors policy first**
-> (before opening registration). Option C / registration closed remains in force
-> while that review is prepared; the published legal pages state the under-18
-> policy is under review. No Option A or B has been chosen.
+> **Update (2026-12-19):** the owner decided **D8: no age restriction**.
+> Anyone can use PhysiX Academy, of any age — including students under 18.
+> There is no 18+ attestation, no parental-consent requirement, and no
+> age-based registration block. Option C / registration closed remains in force
+> only until D4 custom SMTP credentials are connected (students need
+> confirmation and password-reset emails to arrive); then the owner says open
+> registration (D13 final go). No Option A or B is needed — the decision is
+> open to all ages.
 
 ## The question
 

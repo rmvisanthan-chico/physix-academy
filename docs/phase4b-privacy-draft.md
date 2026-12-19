@@ -74,23 +74,16 @@
 > Provider security logs are kept per their plans (short retention on free
 > tiers; up to 7 days on paid tiers).
 
-## 3. Draft children's section (D8 DECIDED: defer - registration stays closed)
+## 3. Draft children's section (D8 DECIDED 2026-12-19: no age restriction)
 
-> **Students under 18.** D8 was decided as DEFER on 2026-12-18: public
-> registration stays closed until the legal review is complete, so option C
-> below is the policy in force. Options A and B remain future choices if the
-> owner revisits this with counsel.
+> **Students under 18.** D8 was decided on 2026-12-19: anyone can register
+> from age 3, no age restriction, no parental consent, no 18+ attestation.
+> Registration stays closed only until D4 custom SMTP credentials are
+> connected (students need confirmation and password-reset emails to arrive),
+> then the owner says open registration (D13 final go).
 >
-> - **(A)** Accounts are for users 18 and over. If you are under 18, you can keep
->   using PhysiX Academy without an account; local progress works the same.
-> - **(B)** If you are under 18, we must receive verifiable consent from your
->   parent or guardian before you create an account; [consent flow to be
->   designed and legally reviewed before enabling].
-> - **(C — IN FORCE, D8 defer)** Account registration is currently invite-only /
->   closed while we complete this review.
->
-> We do not track children for advertising, do not run behavioural profiling, and
-> do not sell data — for any user, of any age.
+> We do not track children for advertising, do not run behavioural profiling,
+> and do not sell data — for any user, of any age.
 
 ## 4. Draft terms addition — "Optional accounts"
 

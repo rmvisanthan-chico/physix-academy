@@ -62,24 +62,24 @@
 
 ## What is left (why the switch is still off)
 
-1. **A proper email sender (needed before students can sign up).** Supabase's
-   free built-in test sender only delivers mail to the project's team email
-   addresses, and at most 2 emails per hour. Students would not receive their
-   confirmation or password-reset emails. The fix is to open a free account
-   with an email delivery service (for example Resend) and paste its SMTP
-   settings into Supabase (Authentication → Emails → SMTP Settings). This
-   needs your email account and credentials, so it stays yours to do — I can
-   walk you through it step by step. It is also free at school scale.
-2. **The minors policy review.** You chose to review the policy for students
-   under 18 before opening registration. The published Children's privacy
-   section says registration is closed while that review is completed, so
-   nothing is at risk meanwhile. The one-page brief is
-   `docs/phase4b-d8-brief.md`; a qualified legal review is recommended before
-   accounts open to school-age students.
-3. **Opening registration (your final go).** The account switch and public
-   sign-up stay closed until you say so. Once the email sender is connected
-   and you are happy with the minors policy, say "open registration" and I
-   flip the switch, deploy, and run the final live smoke test.
+**One thing:** a proper email sender (needed before students can sign up).
+
+Supabase's free built-in test sender only delivers mail to the project's
+team email addresses, and at most 2 emails per hour. Students would not
+receive their confirmation or password-reset emails. The fix is to open a
+free account with an email delivery service (for example Resend) and paste
+its SMTP settings into Supabase (Authentication → Emails → SMTP Settings).
+This needs your email account and credentials, so it stays yours to do — I
+can walk you through it step by step. It is also free at school scale.
+
+**Minors policy (decided):** anyone can use PhysiX Academy, of any age —
+including students under 18. There is no 18+ attestation, no parental
+consent requirement, and no age-based registration block. The published
+Children's privacy section reflects this. Nothing else is waiting on this.
+
+**Opening registration (your final go).** Once the email sender is
+connected, say "open registration" and I flip the switch, deploy, and run
+the final live smoke test.
 
 ## Reference — how the pieces are set up
 
@@ -132,4 +132,5 @@ students right now. When you are ready, tell me:
 - that you have opened a free email-sender account (for example Resend) so I
   can walk you through the SMTP settings, or give me your existing SMTP
   details;
-- and when you have reviewed the minors policy, say "open registration".
+- "open registration" once you have the sender connected — I'll flip the
+  switch, deploy, and run the final live smoke test.
