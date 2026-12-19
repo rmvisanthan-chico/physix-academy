@@ -382,6 +382,10 @@ function statusLine(snap, st, base) {
 }
 
 async function refreshStatusLine() {
+  /* The conflict badge reads Store.data (not IndexedDB), so refresh it
+     first - a merge that archives new conflicts updates the number even
+     if the status line's IndexedDB read hiccups. */
+  refreshConflictBadge();
   const el = document.getElementById('acct-status-line');
   if (!el) return; /* view replaced */
   let st = null;
@@ -428,6 +432,7 @@ async function renderSignedIn(session, gen) {
   const migrationPending =
     !!accountId && !base && mode !== 'localWithAccount' && mode !== 'syncBound';
   const localWithAccount = mode === 'localWithAccount';
+  const conflictCount = unresolvedConflicts().length;
 
   App.el.innerHTML = `
   <div class="wrap wrap-narrow">
@@ -475,6 +480,17 @@ async function renderSignedIn(session, gen) {
       </div>`
         : ''
     }
+
+    <div class="card acct-note" id="acct-conflicts-card" style="margin-bottom:1rem"${
+      conflictCount === 0 ? ' hidden' : ''
+    }>
+      <p style="margin:0 0 .6rem"><b>Action needed: review
+        <span id="acct-conflict-count">${conflictCount}</span> conflict<span
+        id="acct-conflict-noun">${conflictCount === 1 ? '' : 's'}</span>.</b></p>
+      <p class="small muted" style="margin:0 0 .7rem">Some values changed on two devices at
+        once. Both versions are kept until you choose - nothing is lost.</p>
+      <button type="button" class="btn btn-primary" id="acct-conflicts-open">Review conflicts</button>
+    </div>
 
     <div class="card">
       <h3 style="margin-top:0">Identity</h3>
@@ -589,6 +605,12 @@ async function renderSignedIn(session, gen) {
     document.getElementById('acct-mig-setup') || document.getElementById('acct-mig-enable');
   if (migBtn) {
     migBtn.addEventListener('click', () => openMigrationDialogFlow(migBtn));
+  }
+
+  /* conflict review entry (12.4) */
+  const confBtn = document.getElementById('acct-conflicts-open');
+  if (confBtn) {
+    confBtn.addEventListener('click', () => openConflictReview(confBtn));
   }
 
   /* 19.3 step 4: a fresh sign-in with no cloud binding opens the preview
@@ -1069,6 +1091,329 @@ async function runMigration(choice, ctx) {
     await store.setState({ mode: 'migrationPending' }).catch(() => {});
     fail(mapAuthError(e));
   }
+}
+
+/* ---------- conflict review (blueprint 12.4) ---------- */
+
+/* The synced Store.data.conflicts archive is the source of truth: it is
+   what the merge reads for cross-device stability and what resolves sync
+   to other devices. A resolution updates the active section AND marks the
+   record resolved (kept as history) in one guarded swap; nothing is
+   discarded - the remote value always stays inside the archive record. */
+
+function unresolvedConflicts() {
+  const list = Array.isArray(Store.data.conflicts) ? Store.data.conflicts : [];
+  return list.filter((c) => c && !c.resolved && c.id);
+}
+
+function formatConflictValue(v) {
+  if (v === null || v === undefined) return '(none)';
+  if (typeof v === 'string') return v;
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+  try {
+    return JSON.stringify(v);
+  } catch (e) {
+    return '(value)';
+  }
+}
+
+function conflictKindLabel(kind) {
+  const k = String(kind || '');
+  if (k === 'note') return 'Note';
+  if (k === 'lab') return 'Lab observation';
+  if (k === 'lastLesson') return 'Last lesson';
+  if (k.indexOf('counter:') === 0) return 'Counter: ' + k.slice(8);
+  if (k === 'quizHistoryOverflow') return 'Quiz history overflow';
+  if (k === 'achievementsSessionsOverflow') return 'Session overflow';
+  if (k === 'assessmentSession') return 'Assessment session';
+  if (k === 'other') return 'Other';
+  return k;
+}
+
+/* Which actions a conflict kind offers. Notes get the full set including
+   edit; lab/counters/lastLesson get the three value choices; informational
+   kinds (overflow, duplicate session, unknown key) are acknowledge-only -
+   the merge already made a deterministic, non-destructive choice and the
+   record stays in the archive. */
+function conflictActions(conflict) {
+  const kind = String((conflict && conflict.kind) || '');
+  if (kind === 'note') return ['local', 'remote', 'both', 'edit'];
+  if (kind === 'lab' || kind === 'lastLesson' || kind.indexOf('counter:') === 0) {
+    return ['local', 'remote', 'both'];
+  }
+  return ['acknowledge'];
+}
+
+const CONFLICT_ACTION_LABEL = {
+  local: 'Keep local',
+  remote: 'Use cloud version',
+  both: 'Keep both',
+  edit: 'Edit',
+  acknowledge: 'Mark reviewed'
+};
+
+/* Compute the active-section change for a choice, or null when the choice
+   is acknowledge-only. Returns a FRESH section value (never mutates the
+   live Store.data) so the guarded swap stays atomic. */
+function computeSectionChange(conflict, choice, edited) {
+  const kind = String(conflict.kind || '');
+  const key = conflict.key;
+  const local = conflict.local;
+  const remote = conflict.remote;
+  const data = Store.data;
+  if (kind === 'note') {
+    const notes = Object.assign({}, data.notes);
+    if (choice === 'local') notes[key] = local;
+    else if (choice === 'remote') notes[key] = remote;
+    else if (choice === 'both') notes[key] = local; /* remote stays archived */
+    else if (choice === 'edit') notes[key] = edited;
+    else return null;
+    return { section: 'notes', newValue: notes };
+  }
+  if (kind === 'lab') {
+    const lab = Object.assign({}, data.lab);
+    if (choice === 'local') lab[key] = local;
+    else if (choice === 'remote') lab[key] = remote;
+    else if (choice === 'both') lab[key] = local;
+    else return null;
+    return { section: 'lab', newValue: lab };
+  }
+  if (kind === 'lastLesson') {
+    let v = data.lastLesson;
+    if (choice === 'local') v = local;
+    else if (choice === 'remote') v = remote;
+    else if (choice === 'both') v = local;
+    else return null;
+    return { section: 'lastLesson', newValue: v };
+  }
+  if (kind.indexOf('counter:') === 0) {
+    const counters = Object.assign({}, (data.achievements && data.achievements.counters) || {});
+    if (choice === 'local') counters[key] = local;
+    else if (choice === 'remote') counters[key] = remote;
+    else if (choice === 'both') {
+      counters[key] = Math.max(Number(local) || 0, Number(remote) || 0);
+    } else return null;
+    return {
+      section: 'achievements',
+      newValue: Object.assign({}, data.achievements, { counters })
+    };
+  }
+  return null;
+}
+
+async function resolveConflict(conflict, choice, edited) {
+  const patch = {};
+  const change = computeSectionChange(conflict, choice, edited);
+  if (change) patch[change.section] = change.newValue;
+  const conflicts = (Array.isArray(Store.data.conflicts) ? Store.data.conflicts : []).map((c) =>
+    c && c.id === conflict.id
+      ? Object.assign({}, c, { resolved: true, winner: choice, resolvedAt: Date.now() })
+      : c
+  );
+  patch.conflicts = conflicts;
+  const applied = await Store.replaceDataFromSync(patch);
+  if (!applied) {
+    toast('Could not apply that resolution.');
+    return false;
+  }
+  toast('Conflict resolved.');
+  return true;
+}
+
+/* The badge count, refreshed on engine status events so a merge that
+   archives new conflicts updates the number without a full re-render. */
+function refreshConflictBadge() {
+  const el = document.getElementById('acct-conflict-count');
+  if (!el) return;
+  const n = unresolvedConflicts().length;
+  el.textContent = String(n);
+  const noun = document.getElementById('acct-conflict-noun');
+  if (noun) noun.textContent = n === 1 ? '' : 's';
+  const wrap = document.getElementById('acct-conflicts-card');
+  if (wrap) wrap.hidden = n === 0;
+  const btn = document.getElementById('acct-conflicts-open');
+  if (btn) btn.disabled = n === 0;
+}
+
+let editingConflictId = null;
+let reviewClose = null;
+
+function renderConflictList(body, conflicts) {
+  body.innerHTML = '';
+  if (!conflicts.length) {
+    const p = document.createElement('p');
+    p.className = 'small muted';
+    p.style.margin = '0';
+    p.textContent = 'No conflicts need review. Everything merged cleanly.';
+    body.appendChild(p);
+    return;
+  }
+  conflicts.forEach((conflict) => {
+    const card = document.createElement('div');
+    card.className = 'acct-conflict';
+    card.dataset.conflictId = String(conflict.id);
+    card.dataset.conflictKind = String(conflict.kind || '');
+    const head = document.createElement('div');
+    head.className = 'acct-conflict-head';
+    head.textContent =
+      conflictKindLabel(conflict.kind) + (conflict.key !== undefined ? ' - ' + conflict.key : '');
+    card.appendChild(head);
+
+    const sides = document.createElement('div');
+    sides.className = 'acct-conflict-sides';
+    const fmt = (label, value) => {
+      const div = document.createElement('div');
+      div.className = 'acct-conflict-side';
+      const lab = document.createElement('span');
+      lab.className = 'small muted';
+      lab.textContent = label;
+      const val = document.createElement('span');
+      const text = formatConflictValue(value);
+      val.textContent = text.length > 220 ? text.slice(0, 220) + '…' : text;
+      div.appendChild(lab);
+      div.appendChild(val);
+      return div;
+    };
+    sides.appendChild(fmt('This device', conflict.local));
+    sides.appendChild(fmt('Cloud', conflict.remote));
+    card.appendChild(sides);
+
+    if (editingConflictId === conflict.id) {
+      const ta = document.createElement('textarea');
+      ta.className = 'acct-conflict-edit';
+      ta.value =
+        typeof conflict.local === 'string' ? conflict.local : formatConflictValue(conflict.local);
+      ta.rows = 3;
+      card.appendChild(ta);
+      const row = document.createElement('div');
+      row.className = 'acct-conflict-actions';
+      const save = document.createElement('button');
+      save.type = 'button';
+      save.className = 'btn btn-primary btn-sm';
+      save.dataset.conflictAction = 'save-edit';
+      save.textContent = 'Save';
+      save.addEventListener('click', async () => {
+        editingConflictId = null;
+        const done = await resolveConflict(conflict, 'edit', ta.value);
+        if (done) reopenConflictReview();
+      });
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'btn btn-sm';
+      cancel.dataset.conflictAction = 'cancel-edit';
+      cancel.textContent = 'Cancel';
+      cancel.addEventListener('click', () => {
+        editingConflictId = null;
+        reopenConflictReview();
+      });
+      row.appendChild(save);
+      row.appendChild(cancel);
+      card.appendChild(row);
+    } else {
+      const row = document.createElement('div');
+      row.className = 'acct-conflict-actions';
+      conflictActions(conflict).forEach((action) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-sm' + (action === 'local' ? ' btn-primary' : '');
+        btn.dataset.conflictAction = action;
+        btn.textContent = CONFLICT_ACTION_LABEL[action] || action;
+        btn.addEventListener('click', async () => {
+          if (action === 'edit') {
+            editingConflictId = conflict.id;
+            reopenConflictReview();
+            return;
+          }
+          const done = await resolveConflict(conflict, action);
+          if (done) reopenConflictReview();
+        });
+        row.appendChild(btn);
+      });
+      card.appendChild(row);
+    }
+    body.appendChild(card);
+  });
+}
+
+/* Re-render the open review dialog against the CURRENT unresolved set
+   (after a resolution, or an edit toggle). Closes when none remain. */
+function reopenConflictReview() {
+  const body = document.getElementById('acct-review-body');
+  if (!body) {
+    if (reviewClose) {
+      const close = reviewClose;
+      reviewClose = null;
+      close();
+    }
+    return;
+  }
+  const remaining = unresolvedConflicts();
+  renderConflictList(body, remaining);
+  const title = document.getElementById('acct-review-title');
+  if (title) title.textContent = 'Review conflicts (' + remaining.length + ')';
+  if (!remaining.length && reviewClose) {
+    const close = reviewClose;
+    reviewClose = null;
+    close();
+    refreshConflictBadge();
+  }
+}
+
+function openConflictReview(trigger) {
+  if (reviewClose) {
+    const old = reviewClose;
+    reviewClose = null;
+    old();
+  }
+  editingConflictId = null;
+  const bd = document.createElement('div');
+  bd.className = 'acct-dialog-backdrop';
+  bd.id = 'acct-review-backdrop';
+  bd.innerHTML =
+    '<div class="acct-dialog" role="dialog" aria-modal="true" aria-labelledby="acct-review-title">' +
+    '<h3 id="acct-review-title">Review conflicts</h3>' +
+    '<p class="small muted" style="margin-top:-.4rem">Both versions are preserved until you ' +
+    'choose. Nothing is discarded automatically.</p>' +
+    '<div id="acct-review-body"></div>' +
+    '<div class="acct-dialog-actions"><button type="button" class="btn" id="acct-review-close">Close</button></div>' +
+    '</div>';
+  document.body.appendChild(bd);
+
+  const prevFocus = trigger && trigger.focus ? trigger : null;
+  const close = () => {
+    document.removeEventListener('keydown', onKey, true);
+    bd.remove();
+    if (reviewClose === close) reviewClose = null;
+    if (prevFocus) prevFocus.focus();
+  };
+  function onKey(e) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const focusables = Array.from(bd.querySelectorAll('button, [href], input, textarea')).filter(
+      (el) => !el.disabled
+    );
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+  document.addEventListener('keydown', onKey, true);
+  reviewClose = close;
+
+  document.getElementById('acct-review-close').addEventListener('click', close);
+  renderConflictList(document.getElementById('acct-review-body'), unresolvedConflicts());
+  const firstBtn = bd.querySelector('button:not([disabled])');
+  if (firstBtn) firstBtn.focus();
 }
 
 /* Defensive: the router checks the flag before importing this module,

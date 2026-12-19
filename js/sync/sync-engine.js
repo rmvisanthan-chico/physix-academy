@@ -227,6 +227,12 @@ async function bindAccount(session) {
   const uid = session && session.user ? session.user.id : null;
   if (!uid) return;
   const st = (await store.getState().catch(() => null)) || {};
+  if (st.accountId && st.accountId !== uid) {
+    /* A DIFFERENT account is signing in on this device. Drop the previous
+       account's cloud base so its progress cannot linger on a shared
+       device (privacy). Same-user re-sign-in is untouched. */
+    await store.clearBase(st.accountId).catch(() => {});
+  }
   if (st.accountId !== uid) {
     await store.setState({ accountId: uid }).catch(() => {});
   }
@@ -238,11 +244,21 @@ async function bindAccount(session) {
   }
 }
 
+/* True once this engine instance has seen a session. The sign-out cleanup
+   below must run only on a genuine signed-in -> signed-out transition:
+   INITIAL_SESSION(null) also fires when the engine starts on a page load
+   where nobody is signed in YET, and wiping the base there would discard a
+   valid binding (and, in tests, a seeded one). Gating on hadSession keeps
+   the cleanup for real sign-outs while leaving cold loads untouched. */
+let hadSession = false;
+
 function onAuthState(session) {
   if (!session) {
     clearTimeout(debounceTimer);
     debounceTimer = 0;
     noteStatus('signed-out');
+    if (!hadSession) return; /* never signed in on this instance: not a sign-out */
+    hadSession = false;
     /* Sign-out cleanup (blueprint 11.2): drop this device's cloud base
        and reset the binding. Backups and conflict archives stay - they
        are the recovery net until the user clears them. */
@@ -263,6 +279,7 @@ function onAuthState(session) {
     })();
     return;
   }
+  hadSession = true;
   noteStatus('auth-changed', { accountId: session.user ? session.user.id : null });
   bindAccount(session).finally(() => scheduleCycle({ pull: true }));
 }

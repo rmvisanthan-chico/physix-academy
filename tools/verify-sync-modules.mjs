@@ -32,6 +32,14 @@
  *   7. account views     - mocked SDK: signed-out forms, generic errors
  *      with no email echo, masked identity + reveal, recovery form,
  *      sync now, sign out, reset cooldown and inbox confirmations.
+ *   8. migration         - mocked cloud: preview auto-opens for a fresh
+ *      sign-in, engine account binding, decline with zero writes,
+ *      upload, merge keeping both sides, use-cloud with no push,
+ *      replace with archive-all and a pre-replace snapshot.
+ *   9. conflict review   - the synced archive drives a badge and a
+ *      review dialog; keep-local / use-cloud / keep-both / edit resolve
+ *      through a guarded swap, every record stays resolved with both
+ *      versions preserved, and the badge clears when none remain.
  *
  * RUN:  node tools/verify-sync-modules.mjs [http://127.0.0.1:4311]
  * Env:  PW_CHANNEL (default chrome; CI sets chromium), NODE_PATH for the
@@ -1517,6 +1525,251 @@ try {
       await env.context.close();
     }
   }
+
+  /* ============ SUITE 9: conflict review (blueprint 12.4) ============ */
+  console.log('\n== 9. conflict review — resolved through the synced archive ==');
+  {
+    const env = await engineEnv('ok');
+    const page = env.page;
+
+    /* Seed a bound device (base matches local, so no migration preview and
+       no engine push) with six unresolved conflicts in the synced
+       Store.data.conflicts archive: four notes, one lab, one
+       informational (acknowledge-only). */
+    await page.evaluate(async (id) => {
+      const { Store } = await import('/js/utils.js');
+      const schema = await import('/js/sync/sync-schema.js');
+      const store = await import('/js/sync/sync-store.js');
+      Store.data.notes = Object.assign({}, Store.data.notes, {
+        n1: 'local one',
+        n2: 'local two',
+        n3: 'local three',
+        n4: 'local four'
+      });
+      Store.data.lab = Object.assign({}, Store.data.lab, {
+        sim1: { observations: ['local obs'], measurements: {}, updatedAt: 1 }
+      });
+      Store.data.conflicts = [
+        {
+          id: 'c-note-1',
+          kind: 'note',
+          key: 'n1',
+          local: 'local one',
+          remote: 'remote one',
+          detectedAt: 1,
+          resolved: false
+        },
+        {
+          id: 'c-note-2',
+          kind: 'note',
+          key: 'n2',
+          local: 'local two',
+          remote: 'remote two',
+          detectedAt: 2,
+          resolved: false
+        },
+        {
+          id: 'c-note-3',
+          kind: 'note',
+          key: 'n3',
+          local: 'local three',
+          remote: 'remote three',
+          detectedAt: 3,
+          resolved: false
+        },
+        {
+          id: 'c-note-4',
+          kind: 'note',
+          key: 'n4',
+          local: 'local four',
+          remote: 'remote four',
+          detectedAt: 4,
+          resolved: false
+        },
+        {
+          id: 'c-lab-1',
+          kind: 'lab',
+          key: 'sim1',
+          local: { observations: ['local obs'], measurements: {}, updatedAt: 1 },
+          remote: { observations: ['remote obs'], measurements: {}, updatedAt: 2 },
+          detectedAt: 5,
+          resolved: false
+        },
+        {
+          id: 'c-info-1',
+          kind: 'quizHistoryOverflow',
+          key: 'history',
+          local: null,
+          remote: ['overflow rec'],
+          detectedAt: 6,
+          resolved: false
+        }
+      ];
+      const secs = schema.collectSections(Store.data);
+      const hashes = await schema.hashSections(secs);
+      await store.setState({
+        deviceId: 'test-device',
+        accountId: id,
+        mode: 'syncBound',
+        lastRevision: 1,
+        dirty: false
+      });
+      await store.setBase(id, { revision: 1, sections: secs, section_hashes: hashes });
+    }, MOCK_ACCOUNT_ID);
+
+    /* Sign in: a base exists and the device is syncBound, so the migration
+       preview must NOT auto-open here. */
+    await page.evaluate(() => {
+      window.location.hash = '#/account';
+    });
+    await waitUntil(page, () => !!document.getElementById('tab-signin'), null, 20000);
+    await page.fill('#acct-si-email', 'test@example.com');
+    await page.fill('#acct-si-pw', 'goodpassword123');
+    await page.click('#acct-si-btn');
+    await waitUntil(page, () => !!document.getElementById('acct-signout'), null, 25000);
+
+    const badge = await waitUntil(
+      page,
+      () => {
+        const card = document.getElementById('acct-conflicts-card');
+        const count = document.getElementById('acct-conflict-count');
+        return !!(card && !card.hidden && count && count.textContent === '6');
+      },
+      null,
+      15000
+    );
+    ok('the conflict badge shows six unresolved conflicts', badge);
+    const noMig = await page.evaluate(() => !document.getElementById('acct-mig-backdrop'));
+    ok('a bound device does not auto-open the migration preview', noMig);
+
+    await page.click('#acct-conflicts-open');
+    const reviewOpen = await waitUntil(
+      page,
+      () => !!document.getElementById('acct-review-backdrop'),
+      null,
+      15000
+    );
+    ok('the review dialog opens', reviewOpen);
+
+    /* resolve a conflict and wait for its card to leave the list */
+    const resolveAwait = async (id, action) => {
+      await page.click('[data-conflict-id="' + id + '"] [data-conflict-action="' + action + '"]');
+      return waitUntil(
+        page,
+        (cid) => !document.querySelector('[data-conflict-id="' + cid + '"]'),
+        id,
+        15000
+      );
+    };
+
+    /* note 1: keep local */
+    await resolveAwait('c-note-1', 'local');
+    let notes = await page.evaluate(async () => (await import('/js/utils.js')).Store.data.notes);
+    ok(
+      'keep local leaves the local note active',
+      notes && notes.n1 === 'local one',
+      String(notes && notes.n1)
+    );
+
+    /* note 2: use cloud */
+    await resolveAwait('c-note-2', 'remote');
+    notes = await page.evaluate(async () => (await import('/js/utils.js')).Store.data.notes);
+    ok(
+      'use cloud swaps in the remote note',
+      notes && notes.n2 === 'remote two',
+      String(notes && notes.n2)
+    );
+
+    /* note 3: edit */
+    await page.click('[data-conflict-id="c-note-3"] [data-conflict-action="edit"]');
+    await waitUntil(
+      page,
+      () => !!document.querySelector('[data-conflict-id="c-note-3"] .acct-conflict-edit'),
+      null,
+      15000
+    );
+    await page.fill('[data-conflict-id="c-note-3"] .acct-conflict-edit', 'edited note');
+    await page.click('[data-conflict-id="c-note-3"] [data-conflict-action="save-edit"]');
+    await waitUntil(
+      page,
+      (cid) => !document.querySelector('[data-conflict-id="' + cid + '"]'),
+      'c-note-3',
+      15000
+    );
+    notes = await page.evaluate(async () => (await import('/js/utils.js')).Store.data.notes);
+    ok(
+      'edit stores the typed value',
+      notes && notes.n3 === 'edited note',
+      String(notes && notes.n3)
+    );
+
+    /* note 4: keep both (local stays active, remote preserved in archive) */
+    await resolveAwait('c-note-4', 'both');
+    notes = await page.evaluate(async () => (await import('/js/utils.js')).Store.data.notes);
+    ok(
+      'keep both leaves the local note active',
+      notes && notes.n4 === 'local four',
+      String(notes && notes.n4)
+    );
+
+    /* lab: use cloud */
+    await resolveAwait('c-lab-1', 'remote');
+    const lab = await page.evaluate(async () => (await import('/js/utils.js')).Store.data.lab);
+    ok(
+      'the lab resolution applied the cloud observations',
+      lab && lab.sim1 && JSON.stringify(lab.sim1.observations) === JSON.stringify(['remote obs']),
+      JSON.stringify(lab && lab.sim1 && lab.sim1.observations)
+    );
+
+    /* informational: acknowledge only */
+    await resolveAwait('c-info-1', 'acknowledge');
+
+    /* the dialog closes itself when the last conflict is resolved */
+    const closed = await waitUntil(
+      page,
+      () => !document.getElementById('acct-review-backdrop'),
+      null,
+      15000
+    );
+    ok('the review dialog closes when nothing remains', closed);
+    const badgeHidden = await waitUntil(
+      page,
+      () => {
+        const card = document.getElementById('acct-conflicts-card');
+        return !!(card && card.hidden);
+      },
+      null,
+      15000
+    );
+    ok('the badge hides once all conflicts are resolved', badgeHidden);
+
+    /* every record is resolved, and nothing was discarded: each keeps both
+       its local and remote values plus the winner */
+    const archive = await page.evaluate(
+      async () => (await import('/js/utils.js')).Store.data.conflicts
+    );
+    ok(
+      'all six records are marked resolved',
+      Array.isArray(archive) && archive.length === 6 && archive.every((c) => c.resolved === true),
+      `${Array.isArray(archive) ? archive.length : '?'} records`
+    );
+    const note2 = (archive || []).find((c) => c.id === 'c-note-2');
+    ok(
+      'the resolved record preserves both versions and the winner',
+      note2 &&
+        note2.local === 'local two' &&
+        note2.remote === 'remote two' &&
+        note2.winner === 'remote',
+      JSON.stringify(note2 || {}).slice(0, 90)
+    );
+
+    ok(
+      'no console errors in the conflict suite',
+      env.errs.length === 0,
+      env.errs.slice(0, 2).join(' | ')
+    );
+    await env.context.close();
+  }
 } finally {
   await browser.close();
 }
@@ -1530,5 +1783,5 @@ if (failed.length) {
 }
 console.log(
   'Flag-off parity, IndexedDB store, mocked auth, engine cycles, ' +
-    'callback page, account views and migration flows all verified.'
+    'callback page, account views, migration flows and conflict review all verified.'
 );
