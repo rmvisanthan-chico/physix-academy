@@ -2,46 +2,75 @@
 
 > A plain-English guide for the owner. **Status: Parts 1 and 2 are DONE**
 > (2026-12-19 — you signed in, and I set everything up in the Supabase panel).
-> What remains is Part 3: your choices on the legal pages and saying "go live."
+> You said **"go live"**, so the website is now connected to your Supabase
+> project and was checked end-to-end against it. **The public account switch
+> is still OFF on purpose** — see "Why the switch is still off" below.
 
 ## Where things stand (2026-12-19)
 
 - **The project exists:** `physix-academy`, in **Mumbai** (closest to your
   students), on the **Free** plan — no card, no charges.
   Its address is `https://mnxwdipqtbjklgcjrqke.supabase.co`.
+- **The website now points at it:** the site's public settings file
+  (`js/cloud-config.js`) holds your project address and the **publishable**
+  key, and the site's security rule (CSP) allows the project address. Both are
+  live on `https://physix-academy.vercel.app`.
+- **The account switch is still off:** `enabled: false` in the settings file.
+  Students see exactly the same website as before, and the site sends **no**
+  requests to Supabase while the switch is off.
 - **Login settings are set:** email login on, email confirmation on, passwords
   must be at least 12 characters, and confirmation/reset emails are allowed to
   return only to `https://physix-academy.vercel.app/auth-callback.html`.
 - **The database tables are in:** the progress tables, the classroom tables and
   the secure functions that save/read them — all with row-level security on
   (every student can only ever see their own rows).
-- **The "delete my account" function is deployed** and tested: it refuses
+- **The "delete my account" function is deployed and tested:** it refuses
   strangers (401), refuses the wrong method (405), and only deletes after the
-  signed-in student types the confirmation word.
-- **Nothing on the live website changed.** The account feature is still behind
-  its off switch, so students see exactly the same site as before. No extra
-  network requests, no new pages visible.
+  signed-in student types the confirmation word. It now also answers the
+  browser's safety check correctly (see "Fixed during the check" below).
+- **A full end-to-end check passed against the real project:** I created one
+  throwaway test account in the dashboard (auto-confirmed), ran the real
+  website against your hosted project, and then deleted the account for real.
+  - signing in worked, and the first sign-in offered to upload the device's
+    progress to the cloud;
+  - uploading created the cloud progress record, and a later change synced
+    it up (with the previous version kept in the cloud history);
+  - the "download my account data" file and the normal progress backup both
+    downloaded correctly and contained **no** token, key, password or hash;
+  - "Delete my account" worked from the browser: the account, its progress
+    and its cloud history were permanently removed.
+  - Afterwards a database check showed **0** matching users, **0** progress
+    rows and **0** history rows for the test user; the user count in your
+    dashboard is back where it was (10). Nothing from the test remains.
+- **Fixed during the check:** the delete-account function was missing the
+  browser permission headers (CORS). Without them, clicking "Delete my
+  account" on the website would have failed. I fixed the function (it only
+  trusts the real website address and your local test addresses), added
+  automatic tests for it, redeployed it, and confirmed the fix live.
 - **Your secret key was never seen, copied, or stored** — only the public
   Project URL and publishable key were used.
 
-## The big picture
+## Why the switch is still off (what is left)
 
-- **What Supabase is:** a free cloud service that stores accounts and progress
-  and handles sign-in, password reset, and email confirmation. Think of it as
-  the back office the account feature rents.
-- **What is already done:** accounts, cloud sync, migration, conflict review,
-  data export, and account deletion are built, tested, and sitting behind the
-  safety switch. The Supabase back office behind them is now configured too.
+1. **A proper email sender (needed before students can sign up).** Supabase's
+   free built-in test sender only delivers mail to the project's team email
+   addresses, and at most 2 emails per hour. Students would not receive their
+   confirmation or password-reset emails. The fix is to open a free account
+   with an email delivery service (for example Resend) and paste its SMTP
+   settings into Supabase (Authentication → Emails → SMTP Settings). This
+   needs your email account and credentials, so it stays yours to do — I can
+   walk you through it step by step. It is also free at school scale.
+2. **The legal pages.** The live Privacy and Terms pages still say there are
+   no accounts. Updated drafts are ready in `docs/phase4b-privacy-draft.md`,
+   but publishing legal text is your decision. Tell me "publish the Privacy
+   and Terms update" when you approve the wording.
+3. **Opening registration (your final go).** The account switch and public
+   sign-up stay closed until you say so. Before then we should also revisit
+   the students-under-18 policy (recorded as decision D8) and decide the
+   registration details. When you say "open it", I flip the switch, deploy,
+   and run the final live smoke test.
 
-## What is left (Part 3 — only you can decide)
-
-1. Read and approve the Privacy and Terms pages (draft updated to match the
-   shipped features).
-2. Say "go live": I then point the site at your Supabase project, run a safe
-   staging check against it, and flip the switch. Opening registration stays
-   off until you say so.
-
-## Reference — how the pieces were set up
+## Reference — how the pieces are set up
 
 1. **Supabase account and project.** You signed in at supabase.com and I
    created the free organization and the `physix-academy` project (region
@@ -49,12 +78,13 @@
    Supabase and never left the panel.
 2. **Two public values.** The Project URL
    (`https://mnxwdipqtbjklgcjrqke.supabase.co`) and the publishable key
-   (`sb_publishable_…`) are captured for the switch-flip change. The **secret
-   key** is never shared and never stored in the code — if anyone ever asks
-   you for the secret key, that is a red flag.
+   (`sb_publishable_…`) live in `js/cloud-config.js`, protected by the unit
+   test that pins the public values and the off switch. The **secret key** is
+   never shared and never stored in the code — if anyone ever asks you for
+   the secret key, that is a red flag.
 3. **Login settings.** Email provider on; Confirm email on; minimum password
-   length 12; Site URL `https://physix-academy.vercel.app`; redirect allow-list
-   `https://physix-academy.vercel.app/auth-callback.html`.
+   length 12; Site URL `https://physix-academy.vercel.app`; redirect
+   allow-list `https://physix-academy.vercel.app/auth-callback.html`.
 4. **Database tables and functions.** The four migration files
    (`supabase/migrations/0001`–`0004`) were run once in Supabase's SQL editor.
    A verification query confirmed 6 tables (all with Row Level Security on)
@@ -62,8 +92,13 @@
 5. **Delete-account function.** Deployed from the dashboard editor. The
    dashboard's legacy "Verify JWT" gate is switched off because the project
    uses the newer signing keys it cannot read; the function verifies the
-   caller itself (same behaviour the CI tests prove). A live check confirmed
-   it answers 401 to strangers and 405 to non-POST requests.
+   caller itself. It now also handles browser CORS preflight: the production
+   site origin and localhost dev origins are allowed, everything else is
+   refused (verified live: 204 for allowed, 403 for unknown, 401 for no auth).
+6. **Site wiring.** `js/cloud-config.js` holds the real project URL and
+   publishable key with `enabled: false`. `vercel.json` allows the exact
+   Supabase project address in the site's CSP and adds `frame-ancestors
+'none'`. Both are live on Vercel; the live config and headers were checked.
 
 ## Security, in one line
 
@@ -73,5 +108,9 @@ and never needed by the site.
 
 ## Your call
 
-None of this has to happen today. The site is safe and unchanged until you act.
-When you are ready, just say so — I will walk you through the last steps.
+Nothing else happens until you decide. The site is safe and unchanged for
+students right now. When you are ready, tell me:
+
+- "I approved the Privacy and Terms update" (or ask for wording changes), and
+- whether you want my step-by-step help connecting an email sender (Resend),
+- and finally "open registration" once you are happy.
