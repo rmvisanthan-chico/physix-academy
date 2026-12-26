@@ -1463,7 +1463,7 @@ Sims.register(
       topic: 'Mechanics',
       level: 'Grade 9–10',
       appKey: 'kin1d',
-      height: 330,
+      height: 220,
       quality: 'auto',
       layers: [
         { id: 'real', label: 'Test track' },
