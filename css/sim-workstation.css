@@ -124,19 +124,31 @@
   backdrop-filter: blur(6px);
 }
 .ws-tbtn {
-  width: 36px;
+  min-width: 36px;
   height: 36px;
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   border: 1px solid var(--card-brd);
   border-radius: 8px;
   background: var(--card);
   color: var(--txt);
   font-size: 0.9rem;
+  padding: 0 9px;
   cursor: pointer;
   transition:
     border-color 0.15s,
-    background 0.15s;
+    background 0.15s,
+    transform 0.15s;
+}
+.ws-tbtn:hover {
+  transform: translateY(-1px);
+}
+.ws-tbtn-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 .ws-tbtn:hover {
   border-color: var(--acc2);
@@ -200,14 +212,19 @@
   min-width: 0;
 }
 .ws-sec {
-  background: var(--card);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--card) 94%, var(--acc) 6%),
+    var(--card)
+  );
   border: 1px solid var(--card-brd);
-  border-radius: 10px;
-  padding: 10px 12px;
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 10px 24px -18px rgba(0, 0, 0, 0.75);
 }
 .ws-sec-title {
-  margin: 0 0 8px;
-  font-size: 0.7rem;
+  margin: 0 0 10px;
+  font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -220,12 +237,12 @@
 }
 .ws-preset {
   border: 1px solid var(--card-brd);
-  background: transparent;
+  background: color-mix(in srgb, var(--card) 92%, var(--panel));
   color: var(--txt2);
   border-radius: 999px;
   font-size: 0.75rem;
-  min-height: 32px;
-  padding: 4px 11px;
+  min-height: 34px;
+  padding: 6px 12px;
   cursor: pointer;
   transition:
     border-color 0.15s,
@@ -257,6 +274,44 @@
   margin-top: 6px;
   font-size: 0.74rem;
   color: var(--txt3);
+}
+
+/* ---------- controls and readouts ---------- */
+.ws-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ws-controls label {
+  display: grid;
+  gap: 5px;
+  color: var(--txt2);
+  font-size: 0.78rem;
+}
+.ws-controls input[type='range'] {
+  width: 100%;
+  min-height: 28px;
+  accent-color: var(--acc2);
+  cursor: pointer;
+}
+.ws-readouts {
+  display: grid;
+  gap: 7px;
+}
+.ws-readouts .readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid color-mix(in srgb, var(--card-brd) 90%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--panel2) 75%, transparent);
+}
+.ws-readouts .readout b {
+  color: var(--txt);
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- foot: graphs + POR ---------- */
@@ -297,9 +352,34 @@
 }
 
 @media (max-width: 520px), (pointer: coarse) {
+  .ws-head {
+    align-items: center;
+  }
+  .ws-icon {
+    font-size: 26px;
+  }
+  .ws-title {
+    font-size: 1.05rem;
+  }
+  .ws-desc {
+    font-size: 0.8rem;
+  }
+  .ws-stagebar {
+    left: 7px;
+    right: 7px;
+    bottom: 7px;
+  }
+  .ws-transport {
+    max-width: 100%;
+    gap: 4px;
+    padding: 4px;
+  }
   .ws-tbtn {
-    width: 36px;
+    min-width: 36px;
     height: 36px;
+  }
+  .ws-tbtn-label {
+    font-size: 0.68rem;
   }
   .ws-speed {
     height: 36px;

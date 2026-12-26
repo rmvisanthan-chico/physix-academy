@@ -392,12 +392,24 @@ export const Workstation = {
       speed = 1,
       playing = true;
 
-    const playBtn = SU.el('button', 'ws-tbtn ws-tplay', '⏸');
+    const playBtn = SU.el(
+      'button',
+      'ws-tbtn ws-tplay',
+      '<span aria-hidden="true">⏸</span><span class="ws-tbtn-label">Pause</span>'
+    );
     playBtn.setAttribute('aria-label', 'Pause');
-    const stepBtn = SU.el('button', 'ws-tbtn', '⏭');
+    const stepBtn = SU.el(
+      'button',
+      'ws-tbtn',
+      '<span aria-hidden="true">⏭</span><span class="ws-tbtn-label">Step</span>'
+    );
     stepBtn.setAttribute('aria-label', 'Step one frame (1/60 s)');
     stepBtn.title = 'Step one frame (1/60 s)';
-    const resetBtn = SU.el('button', 'ws-tbtn', '↺');
+    const resetBtn = SU.el(
+      'button',
+      'ws-tbtn',
+      '<span aria-hidden="true">↺</span><span class="ws-tbtn-label">Reset</span>'
+    );
     resetBtn.setAttribute('aria-label', 'Reset');
     resetBtn.title = 'Reset';
     const speedSel = document.createElement('select');
@@ -420,12 +432,14 @@ export const Workstation = {
        is the button, not the transport object. */
     const playFn = () => {
       playing = true;
-      playBtn.textContent = '⏸';
+      playBtn.innerHTML =
+        '<span aria-hidden="true">⏸</span><span class="ws-tbtn-label">Pause</span>';
       playBtn.setAttribute('aria-label', 'Pause');
     };
     const pauseFn = () => {
       playing = false;
-      playBtn.textContent = '▶';
+      playBtn.innerHTML =
+        '<span aria-hidden="true">▶</span><span class="ws-tbtn-label">Play</span>';
       playBtn.setAttribute('aria-label', 'Play');
     };
 
