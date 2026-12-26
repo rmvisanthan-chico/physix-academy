@@ -239,10 +239,12 @@ export const Workstation = {
       W = cvr.W,
       H = cvr.H;
 
-    /* transport bar (floating, bottom-left) */
+    /* Transport strip: normal flow below the canvas, never over it.
+       Keeping controls outside the stage's canvas area prevents the
+       pause/step/reset row from hiding the lower road or ruler. */
     const bar = SU.el('div', 'ws-stagebar');
-    stageWrap.appendChild(bar);
     const transportEl = SU.el('div', 'ws-transport');
+    stageWrap.appendChild(bar);
     bar.appendChild(transportEl);
 
     /* layer switcher (top-right) */

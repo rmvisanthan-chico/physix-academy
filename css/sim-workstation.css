@@ -101,16 +101,17 @@
   border-radius: 10px;
 }
 
-/* floating transport (bottom-left) + layer switcher (top-right) */
+/* Transport strip: normal flow below the canvas, never over the stage. */
 .ws-stagebar {
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 10px;
+  position: relative;
+  left: auto;
+  right: auto;
+  bottom: auto;
   display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
+  justify-content: flex-start;
+  align-items: center;
   gap: 8px;
+  margin-top: 8px;
   pointer-events: none;
 }
 .ws-transport {
@@ -118,11 +119,11 @@
   align-items: center;
   gap: 5px;
   pointer-events: auto;
-  background: rgba(7, 11, 22, 0.82);
+  background: var(--panel);
   border: 1px solid var(--card-brd);
   border-radius: 10px;
   padding: 5px 7px;
-  backdrop-filter: blur(6px);
+  box-shadow: 0 8px 20px -16px rgba(0, 0, 0, 0.75);
 }
 .ws-tbtn {
   min-width: 36px;
