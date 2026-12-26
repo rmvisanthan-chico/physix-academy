@@ -1618,49 +1618,167 @@ Sims.register(
           );
         }
 
-        /* The road, the distance ruler and the car - the original's track view. */
+        /* ---- realistic 1-D test road ---- */
         function drawTrack() {
-          const roadY = 46,
-            pxPerM = W / XMAX;
-          const carX = Math.max(-30, Math.min(W + 30, pos() * pxPerM));
-          g.strokeStyle = '#33415c';
-          g.lineWidth = 3;
+          const roadY = Math.round(H * 0.62);
+          const pxPerM = W / XMAX;
+          const carX = Math.max(55, Math.min(W - 55, pos() * pxPerM + W * 0.08));
+
+          /* sky / horizon */
+          const sky = g.createLinearGradient(0, 0, 0, roadY);
+          sky.addColorStop(0, '#0a1224');
+          sky.addColorStop(1, '#17233c');
+          g.fillStyle = sky;
+          g.fillRect(0, 0, W, roadY);
+
+          /* distant hills */
+          g.fillStyle = '#10192b';
           g.beginPath();
-          g.moveTo(0, roadY + 16);
-          g.lineTo(W, roadY + 16);
-          g.stroke();
-          g.strokeStyle = '#26314a';
-          for (let i = 10; i < W; i += 40) {
+          g.moveTo(0, roadY - 24);
+          g.lineTo(W * 0.12, roadY - 48);
+          g.lineTo(W * 0.24, roadY - 29);
+          g.lineTo(W * 0.38, roadY - 58);
+          g.lineTo(W * 0.55, roadY - 34);
+          g.lineTo(W * 0.72, roadY - 52);
+          g.lineTo(W * 0.88, roadY - 31);
+          g.lineTo(W, roadY - 44);
+          g.lineTo(W, roadY);
+          g.lineTo(0, roadY);
+          g.closePath();
+          g.fill();
+
+          /* asphalt */
+          const asphalt = g.createLinearGradient(0, roadY, 0, H);
+          asphalt.addColorStop(0, '#252d3d');
+          asphalt.addColorStop(1, '#151b27');
+          g.fillStyle = asphalt;
+          g.fillRect(0, roadY, W, H - roadY);
+
+          /* road texture */
+          g.strokeStyle = 'rgba(255,255,255,.035)';
+          g.lineWidth = 1;
+          for (let y = roadY + 12; y < H; y += 18) {
             g.beginPath();
-            g.moveTo(i, roadY + 16);
-            g.lineTo(i - 12, roadY + 26);
+            g.moveTo(0, y);
+            g.lineTo(W, y);
             g.stroke();
           }
-          /* distance ruler: one tick every 10 m, a label every 20 m */
-          g.strokeStyle = 'rgba(107,122,153,.45)';
-          g.fillStyle = 'rgba(107,122,153,.75)';
-          g.font = '10px "DM Mono", monospace';
+
+          /* lane shoulders */
+          g.fillStyle = '#d7dce8';
+          g.fillRect(0, roadY + 18, W, 3);
+          g.fillRect(0, roadY + 76, W, 3);
+
+          /* lane dashes */
+          g.fillStyle = 'rgba(255,224,128,.9)';
+          const dashShift = (S.t * 18) % 56;
+          for (let x = -56 - dashShift; x < W + 56; x += 56) {
+            g.fillRect(x, roadY + 47, 34, 3);
+          }
+
+          /* roadside posts */
+          for (let m = 0; m <= XMAX; m += 10) {
+            const px = m * pxPerM - ((S.t * 18) % (10 * pxPerM));
+            if (px < -20 || px > W + 20) continue;
+            g.fillStyle = '#111827';
+            g.fillRect(px - 2, roadY - 15, 4, 70);
+            g.fillStyle = '#e8edf7';
+            g.fillRect(px - 5, roadY - 19, 10, 10);
+            g.fillStyle = '#f97316';
+            g.fillRect(px - 4, roadY - 18, 8, 3);
+          }
+
+          /* distance ruler */
+          g.strokeStyle = 'rgba(232,237,247,.55)';
+          g.fillStyle = 'rgba(232,237,247,.82)';
+          g.font = '11px "DM Mono", monospace';
           g.lineWidth = 1;
           for (let m = 0; m <= XMAX; m += 10) {
             const px = m * pxPerM;
             g.beginPath();
-            g.moveTo(px, roadY + 16);
-            g.lineTo(px, roadY + 22);
+            g.moveTo(px, roadY + 82);
+            g.lineTo(px, roadY + 92);
             g.stroke();
-            if (m % 20 === 0 && px < W - 18) g.fillText(m + ' m', px + 3, roadY + 34);
+            if (m % 20 === 0 && px < W - 30) g.fillText(m + ' m', px + 4, roadY + 106);
           }
-          /* the car */
-          g.fillStyle = '#6d5df6';
-          g.fillRect(carX - 17, roadY - 8, 34, 16);
-          g.fillStyle = '#22d3ee';
+
+          /* car shadow */
+          g.fillStyle = 'rgba(0,0,0,.48)';
           g.beginPath();
-          g.arc(carX - 9, roadY + 10, 5, 0, 7);
+          g.ellipse(carX, roadY + 48, 43, 9, 0, 0, Math.PI * 2);
           g.fill();
+
+          /* realistic compact car */
+          const vy = vel();
+          g.save();
+          if (vy < 0) (g.scale(-1, 1), (carX = W - carX));
+          g.translate(carX, roadY + 18);
+
+          /* wheels */
+          g.fillStyle = '#090b10';
           g.beginPath();
-          g.arc(carX + 9, roadY + 10, 5, 0, 7);
+          g.arc(-27, 24, 10, 0, Math.PI * 2);
+          g.arc(27, 24, 10, 0, Math.PI * 2);
           g.fill();
-          /* the velocity arrow */
-          api.pxArrow(g, carX, roadY - 18, vel() * 2.4, 0, '#34d399', 2);
+          g.fillStyle = '#9aa8c3';
+          g.beginPath();
+          g.arc(-27, 24, 4, 0, Math.PI * 2);
+          g.arc(27, 24, 4, 0, Math.PI * 2);
+          g.fill();
+
+          /* body */
+          const bodyGrad = g.createLinearGradient(-42, 0, 42, 34);
+          bodyGrad.addColorStop(0, '#8b5cf6');
+          bodyGrad.addColorStop(0.55, '#6d5df6');
+          bodyGrad.addColorStop(1, '#4f46a5');
+          g.fillStyle = bodyGrad;
+          g.beginPath();
+          g.moveTo(-42, 12);
+          g.quadraticCurveTo(-38, -4, -20, -8);
+          g.lineTo(-10, -20);
+          g.quadraticCurveTo(-7, -24, 10, -24);
+          g.lineTo(20, -8);
+          g.quadraticCurveTo(38, -4, 42, 12);
+          g.lineTo(42, 24);
+          g.lineTo(-42, 24);
+          g.closePath();
+          g.fill();
+
+          /* windscreen */
+          g.fillStyle = '#b9f5ff';
+          g.beginPath();
+          g.moveTo(-8, -18);
+          g.lineTo(8, -18);
+          g.lineTo(16, -7);
+          g.lineTo(-16, -7);
+          g.closePath();
+          g.fill();
+          g.fillStyle = 'rgba(34,211,238,.7)';
+          g.fillRect(18, 4, 18, 4);
+
+          /* lights */
+          g.fillStyle = '#fde68a';
+          g.fillRect(34, 8, 6, 5);
+          g.fillStyle = '#fb7185';
+          g.fillRect(-40, 8, 6, 5);
+          g.restore();
+
+          /* velocity arrow */
+          api.pxArrow(g, carX, roadY - 42, Math.max(-90, Math.min(90, vy * 4)), 0, '#34d399', 3);
+
+          /* position label */
+          g.fillStyle = 'rgba(7,11,22,.92)';
+          g.strokeStyle = 'rgba(34,211,238,.65)';
+          g.lineWidth = 1;
+          g.beginPath();
+          g.roundRect(carX - 43, roadY - 74, 86, 22, 7);
+          g.fill();
+          g.stroke();
+          g.fillStyle = '#e8edf7';
+          g.font = '11px "DM Mono", monospace';
+          g.textAlign = 'center';
+          g.fillText('x = ' + pos().toFixed(1) + ' m', carX, roadY - 59);
+          g.textAlign = 'left';
         }
 
         /* The original's hand-drawn plot, kept because it scales distance and
