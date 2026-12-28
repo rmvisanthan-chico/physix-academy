@@ -3244,7 +3244,7 @@ Sims.register(
       ],
       presets: [
         {
-          label: 'Equal finesse',
+          label: 'Equal masses',
           apply: (s) => {
             s.m1 = 3;
             s.m2 = 3;
@@ -3255,7 +3255,7 @@ Sims.register(
           }
         },
         {
-          label: 'Heavy light',
+          label: 'Heavy vs light',
           apply: (s) => {
             s.m1 = 2;
             s.m2 = 8;
@@ -3266,7 +3266,7 @@ Sims.register(
           }
         },
         {
-          label: 'Small stopper',
+          label: 'Light stopper',
           apply: (s) => {
             s.m1 = 8;
             s.m2 = 0.5;
@@ -3277,7 +3277,7 @@ Sims.register(
           }
         },
         {
-          label: 'Inelastic hash',
+          label: 'Inelastic collision',
           apply: (s) => {
             s.m1 = 3;
             s.m2 = 3;
@@ -3398,6 +3398,8 @@ Sims.register(
           };
           S.trailA = [];
           S.trailB = [];
+          S.impacts = [];
+          S.hitCount = 0;
           S.t = 0;
           /* Baseline for the conservation claim |p| and KE at the relaunch moment —
              "conserved" is a statement against a recorded initial value. */
@@ -3450,6 +3452,13 @@ Sims.register(
               S.a.vy -= (j * ny) / S.a.m;
               S.b.vx += (j * nx) / S.b.m;
               S.b.vy += (j * ny) / S.b.m;
+              S.hitCount += 1;
+              S.impacts.push({
+                x: S.a.x + nx * S.a.r,
+                y: S.a.y + ny * S.a.r,
+                age: 0
+              });
+              if (S.impacts.length > 8) S.impacts.shift();
             }
             const ov = (S.a.r + S.b.r - dist) / 2;
             S.a.x -= nx * ov;
@@ -3459,6 +3468,10 @@ Sims.register(
           }
           bump(S.a);
           bump(S.b);
+          S.impacts.forEach((imp) => {
+            imp.age += h;
+          });
+          S.impacts = S.impacts.filter((imp) => imp.age < 0.8);
           S.trailA.push([S.a.x, S.a.y]);
           if (S.trailA.length > 80) S.trailA.shift();
           S.trailB.push([S.b.x, S.b.y]);
@@ -3495,39 +3508,134 @@ Sims.register(
         }
 
         function drawArena() {
+          /* dark-felt arena with rails, pockets and grid cues */
+          g.fillStyle = '#07121b';
+          g.fillRect(0, 0, W, H);
+          g.fillStyle = '#0e2a28';
+          g.fillRect(18, 18, W - 36, H - 36);
+
+          g.strokeStyle = '#1f6f67';
+          g.lineWidth = 2;
+          g.strokeRect(18, 18, W - 36, H - 36);
+          g.strokeStyle = 'rgba(255,255,255,.035)';
+          g.lineWidth = 1;
+          for (let x = 18; x < W - 18; x += 44) {
+            g.beginPath();
+            g.moveTo(x, 18);
+            g.lineTo(x, H - 18);
+            g.stroke();
+          }
+          for (let y = 18; y < H - 18; y += 44) {
+            g.beginPath();
+            g.moveTo(18, y);
+            g.lineTo(W - 18, y);
+            g.stroke();
+          }
+
+          /* six-pocket cues */
+          [
+            [18, 18],
+            [W / 2, 18],
+            [W - 18, 18],
+            [18, H - 18],
+            [W / 2, H - 18],
+            [W - 18, H - 18]
+          ].forEach((q) => {
+            g.fillStyle = '#02050a';
+            g.beginPath();
+            g.arc(q[0], q[1], 10, 0, Math.PI * 2);
+            g.fill();
+          });
+
           const drawTrail = (tr, col) => {
+            if (tr.length < 2) return;
             g.strokeStyle = col;
-            g.lineWidth = 1.5;
+            g.lineWidth = 2;
+            g.setLineDash([6, 7]);
             g.beginPath();
             tr.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])));
             g.stroke();
+            g.setLineDash([]);
           };
-          drawTrail(S.trailA, 'rgba(34,211,238,.4)');
-          drawTrail(S.trailB, 'rgba(251,191,36,.4)');
-          [S.a, S.b].forEach((p) => {
+          drawTrail(S.trailA, 'rgba(34,211,238,.72)');
+          drawTrail(S.trailB, 'rgba(251,191,36,.72)');
+
+          [S.a, S.b].forEach((p, idx) => {
+            g.save();
+            g.shadowColor = p.col;
+            g.shadowBlur = 14;
             g.fillStyle = p.col;
             g.beginPath();
-            g.arc(p.x, p.y, p.r, 0, 7);
+            g.arc(p.x, p.y, p.r, 0, Math.PI * 2);
             g.fill();
-            api.pxArrow(g, p.x, p.y, p.vx * 4, p.vy * 4, '#34d399');
-            g.fillStyle = '#6b7a99';
-            g.font = '11px "DM Mono", monospace';
+            g.restore();
+
+            const shine = g.createRadialGradient(
+              p.x - p.r * 0.35,
+              p.y - p.r * 0.45,
+              1,
+              p.x,
+              p.y,
+              p.r
+            );
+            shine.addColorStop(0, 'rgba(255,255,255,.9)');
+            shine.addColorStop(0.18, 'rgba(255,255,255,.18)');
+            shine.addColorStop(1, 'rgba(0,0,0,.12)');
+            g.fillStyle = shine;
+            g.beginPath();
+            g.arc(p.x, p.y, p.r * 0.96, 0, Math.PI * 2);
+            g.fill();
+
+            g.strokeStyle = 'rgba(255,255,255,.38)';
+            g.lineWidth = 1;
+            g.beginPath();
+            g.arc(p.x, p.y, p.r * 0.72, 0, Math.PI * 2);
+            g.stroke();
+
+            g.fillStyle = '#07101e';
+            g.font = '700 11px "DM Mono", monospace';
             g.textAlign = 'center';
-            g.fillText(p.m + 'kg', p.x, p.y - p.r - 6);
+            g.textBaseline = 'middle';
+            g.fillText(idx + 1 + '', p.x, p.y);
+            g.textBaseline = 'alphabetic';
+
+            api.pxArrow(g, p.x, p.y, p.vx * 4, p.vy * 4, idx === 0 ? '#67e8f9' : '#fde68a', 2);
+            g.fillStyle = 'rgba(232,237,247,.82)';
+            g.font = '10px "DM Mono", monospace';
+            g.textAlign = 'center';
+            g.fillText(p.m + ' kg', p.x, p.y - p.r - 8);
             g.textAlign = 'left';
           });
-          api.pxLabel(g, 20, 22, 'PHYSIX COLLISION LAB', 'rgba(232,237,247,0.7)');
+
+          S.impacts.forEach((imp) => {
+            const fade = Math.max(0, 1 - imp.age / 0.8);
+            g.strokeStyle = 'rgba(255,255,255,' + fade * 0.9 + ')';
+            g.lineWidth = 2;
+            g.beginPath();
+            g.arc(imp.x, imp.y, 10 + imp.age * 38, 0, Math.PI * 2);
+            g.stroke();
+          });
+
+          g.fillStyle = 'rgba(7,11,22,.92)';
+          g.fillRect(12, 10, 190, 34);
+          api.pxLabel(g, 20, 21, 'COLLISION LAB', 'rgba(232,237,247,.78)');
+          g.fillStyle = 'rgba(34,211,238,.92)';
+          g.font = '10px "DM Mono", monospace';
+          g.fillText('HITS ' + S.hitCount, 20, 37);
+
           api.pxLabel(
             g,
             W - 220,
             22,
-            '|p| = ' + S.pS.toFixed(1) + ' · KE = ' + S.keS.toFixed(1) + ' · e = ' + S.e.toFixed(2),
-            'rgba(34,211,238,0.9)'
+            '|p| ' + S.pS.toFixed(1) + ' · KE ' + S.keS.toFixed(1) + ' · e ' + S.e.toFixed(2),
+            'rgba(34,211,238,.92)'
           );
         }
 
         function drawScience() {
-          g.strokeStyle = 'rgba(255,255,255,0.05)';
+          g.fillStyle = '#07101a';
+          g.fillRect(0, 0, W, H);
+          g.strokeStyle = 'rgba(34,211,238,.08)';
           g.lineWidth = 1;
           for (let x = 0; x < W; x += 40) {
             g.beginPath();
@@ -3541,27 +3649,68 @@ Sims.register(
             g.lineTo(W, y);
             g.stroke();
           }
-          const p = S.a,
-            q = S.b;
-          /* independent particle before and after, same total */
-          const same = Math.abs(S.ke0S - S.keS) / S.ke0S < 0.02;
-          g.fillStyle = 'rgba(232,237,247,0.1)';
-          g.font = '12px "DM Mono", monospace';
-          g.textAlign = 'left';
-          g.fillText('initial |p| = ' + S.p0S.toFixed(1) + ' kg·m/s', 30, 60);
-          g.fillText('initial KE = ' + S.ke0S.toFixed(1) + ' J', 30, 85);
-          g.fillText('current |p| = ' + S.pS.toFixed(1) + ' kg·m/s', 30, 110);
-          g.fillText('current KE = ' + S.keS.toFixed(1) + ' J', 30, 135);
-          g.fillText(
-            'total |ΔKE| = ' +
-              Math.abs(S.keS - S.ke0S).toFixed(3) +
-              ' J · ' +
-              (same ? 'elastic' : 'inelastic'),
-            30,
-            160
+
+          const same = S.ke0S > 0 ? Math.abs(S.ke0S - S.keS) / S.ke0S < 0.02 : true;
+          const pBefore = S.p0S,
+            pNow = S.pS,
+            keBefore = S.ke0S,
+            keNow = S.keS;
+
+          const box = (x, y, w, title, lines, accent) => {
+            g.fillStyle = 'rgba(14,21,38,.94)';
+            g.strokeStyle = accent + '99';
+            g.lineWidth = 1;
+            g.beginPath();
+            g.roundRect(x, y, w, H * 0.52, 12);
+            g.fill();
+            g.stroke();
+            g.fillStyle = accent;
+            g.font = '700 12px "DM Mono", monospace';
+            g.fillText(title, x + 14, y + 24);
+            g.font = '11px Segoe UI, sans-serif';
+            g.textAlign = 'left';
+            lines.forEach((line, i) => {
+              g.fillStyle = 'rgba(232,237,247,.9)';
+              g.fillText(line, x + 14, y + 54 + i * 24);
+            });
+          };
+
+          box(
+            26,
+            H * 0.22,
+            W * 0.42,
+            'BEFORE IMPACT',
+            [
+              '|p| = ' + pBefore.toFixed(2) + ' kg·m/s',
+              'KE = ' + keBefore.toFixed(2) + ' J',
+              'e = ' + S.e.toFixed(2)
+            ],
+            '#22d3ee'
           );
-          g.fillText('|p|-momentum is conserved in every mode.', 30, 185);
-          api.pxLabel(g, 20, 22, 'Σp = const · ΣKE conserved when e = 1', 'rgba(232,237,247,0.8)');
+
+          box(
+            W * 0.54,
+            H * 0.22,
+            W * 0.42,
+            'AFTER IMPACT',
+            [
+              '|p| = ' + pNow.toFixed(2) + ' kg·m/s',
+              'KE = ' + keNow.toFixed(2) + ' J',
+              'ΔKE = ' + Math.abs(keNow - keBefore).toFixed(3) + ' J'
+            ],
+            same ? '#34d399' : '#fbbf24'
+          );
+
+          g.textAlign = 'center';
+          g.fillStyle = same ? '#34d399' : '#fbbf24';
+          g.font = '700 14px "DM Mono", monospace';
+          g.fillText(
+            same ? 'MOMENTUM CONSERVED · KE CONSERVED' : 'MOMENTUM CONSERVED · KE CHANGES',
+            W / 2,
+            H * 0.84
+          );
+          g.textAlign = 'left';
+          api.pxLabel(g, 20, 22, 'Σp = const · e controls KE loss', 'rgba(232,237,247,.8)');
         }
 
         /* ---- per-frame pump ---- */
