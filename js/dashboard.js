@@ -85,7 +85,7 @@ function onboarding() {
   return `
   <div class="wrap">
     <div class="dash-hello">
-      <div class="dash-kicker">${greet()}</div>
+      <div class="dash-kicker">${esc(greet())}</div>
       <h1 class="dash-title">Your physics journey starts here.</h1>
       <p class="dash-lede">Pick any topic below and start building. PhysiX will track what you
         understand, flag what slips, and tell you what to do next — you will never have to guess.</p>
@@ -395,7 +395,7 @@ export function viewDashboard() {
       body = `
       <div class="wrap">
         <div class="dash-hello">
-          <div class="dash-kicker">${greet()}</div>
+          <div class="dash-kicker">${esc(greet())}</div>
           <h1 class="dash-title">Here is where you stand.</h1>
         </div>
         ${nextStep()}
@@ -414,7 +414,7 @@ export function viewDashboard() {
     body = `
     <div class="wrap">
       <div class="dash-hello">
-        <div class="dash-kicker">${greet()}</div>
+        <div class="dash-kicker">${esc(greet())}</div>
         <h1 class="dash-title">Something in your data needs a moment.</h1>
         <p class="dash-lede">Part of your progress could not be read. Your saved work has not been
           deleted — you can carry on learning while this is sorted out.</p>
