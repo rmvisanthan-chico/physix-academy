@@ -2992,52 +2992,9 @@ input[type='range'] {
   flex: none;
 }
 
-/* ---------- support page ---------- */
+/* ---------- narrow page wrap ---------- */
 .wrap-narrow {
   max-width: 640px;
-}
-.upi-card {
-  padding: 2rem 1.5rem;
-  margin-top: 1.2rem;
-}
-.upi-qr {
-  display: inline-block;
-  background: #fff;
-  padding: 14px;
-  border-radius: 14px;
-  line-height: 0;
-}
-.upi-qr svg {
-  width: min(210px, 60vw);
-  height: auto;
-  display: block;
-}
-.upi-id-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.7rem;
-  margin: 1.1rem 0 0.4rem;
-  flex-wrap: wrap;
-}
-.upi-id {
-  font-family: 'DM Mono', monospace;
-  font-size: 1.05rem;
-  background: var(--card);
-  border: 1px solid var(--card-brd);
-  border-radius: 10px;
-  padding: 0.45rem 0.8rem;
-  letter-spacing: 0.02em;
-}
-.upi-open {
-  margin-top: 0.9rem;
-  display: inline-flex;
-}
-
-/* support nav link stands out a little */
-.mainnav .nav-support {
-  color: var(--acc2);
-  font-weight: 700;
 }
 
 /* level cards always balance 2x2 on desktop (kills auto-fit void) */

@@ -244,10 +244,6 @@ export async function route() {
           nav = 'account';
           break;
         }
-        case 'support':
-          viewSupport();
-          nav = '';
-          break;
         case 'lab': {
           const { viewLab } = await loadLab();
           viewLab(parts[1]);
@@ -768,10 +764,6 @@ function viewTopics() {
   afterRender();
 }
 
-/* ---------------- Support ---------------- */
-const UPI_ID = '9489627927@fam';
-const UPI_URI = 'upi://pay?pa=' + UPI_ID + '&pn=PhysiX%20Academy&cu=INR';
-
 /* Phase 4B dark build (19.3 step 2): the flag-off #/account page. Pure
    static markup - no imports beyond the router's own flag check, no
    network, no behaviour difference from any other Phase 4A page. */
@@ -796,74 +788,6 @@ function viewAccountLocal() {
       <p style="margin:1rem 0 0"><a class="btn" href="#/progress">See your progress</a></p>
     </div>
   </div>`;
-}
-
-function viewSupport() {
-  App.el.innerHTML = `
-  <div class="wrap wrap-narrow">
-    <div class="page-head"><h1>Support this project</h1>
-      <p class="sub">Everything here is free, shows no ads, and works offline. It stays that way. If it helped you understand something you'd given up on, you can send a little thanks below — any amount, straight to my UPI, no middleman.</p></div>
-
-    <div class="card upi-card center">
-      <div id="upi-qr" class="upi-qr" aria-label="UPI QR code"></div>
-      <p class="small muted" style="margin:.6rem 0 0">Scan with GPay · PhonePe · Paytm · FamPay</p>
-
-      <div class="upi-id-row">
-        <code class="upi-id">${UPI_ID}</code>
-        <button class="btn btn-sm btn-primary" id="btn-copy-upi">Copy UPI ID</button>
-      </div>
-
-      <a class="btn upi-open" href="${UPI_URI}">Open in a UPI app<svg class="bi" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
-      <p class="small muted" style="margin:.8rem 0 0">The app button works on phones. On a computer, scan the code or copy the ID.</p>
-    </div>
-
-    <div class="card" style="margin-top:1.2rem">
-      <h3>Where the money goes</h3>
-      <ul class="muted" style="margin:.4rem 0 0;padding-left:1.2rem">
-        <li>Keeping everything free and ad-free — forever</li>
-        <li>More simulations and lessons (there's a list)</li>
-        <li>Server-less means almost zero costs — so even small support goes a long way</li>
-      </ul>
-    </div>
-  </div>`;
-
-  /* offline QR via vendored qrcode-generator */
-  try {
-    const qr = window.qrcode ? window.qrcode(0, 'M') : null;
-    if (qr) {
-      qr.addData(UPI_URI);
-      qr.make();
-      $('#upi-qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0 });
-    }
-  } catch (e) {
-    console.warn('QR failed', e);
-  }
-
-  $('#btn-copy-upi').addEventListener('click', () => {
-    const done = () => toast('UPI ID copied: ' + UPI_ID);
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard
-        .writeText(UPI_ID)
-        .then(done)
-        .catch(() => fallbackCopy(done));
-    } else fallbackCopy(done);
-  });
-}
-
-function fallbackCopy(done) {
-  const ta = document.createElement('textarea');
-  ta.value = UPI_ID;
-  ta.style.position = 'fixed';
-  ta.style.opacity = '0';
-  document.body.appendChild(ta);
-  ta.select();
-  try {
-    document.execCommand('copy');
-    done();
-  } catch (e) {
-    toast('Copy failed — the ID is ' + UPI_ID);
-  }
-  ta.remove();
 }
 
 /* ---------------- Path ---------------- */
@@ -1433,7 +1357,7 @@ function viewAbout() {
 
     <div class="card" style="line-height:1.8">
       <h3>Keeping it free</h3>
-      <p>PhysiX Academy has no ads, no subscriptions, and no hidden paywalls. It runs as a static site, so running costs are near zero — which means it can stay free forever. If it helped you, you can <a href="#/support">support the project</a> with a small donation.</p>
+      <p>PhysiX Academy has no ads, no subscriptions, and no hidden paywalls. It runs as a static site, so running costs are near zero — which means it can stay free forever.</p>
     </div>
   </div>`;
 }

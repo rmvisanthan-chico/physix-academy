@@ -307,8 +307,7 @@ const TP = {
   formulas: 'Every formula with its derivation and notes, searchable.',
   calculators: 'Quick physics calculators for common problems.',
   people: 'The physicists behind the ideas.',
-  progress: 'Your saved progress, stats and weakest topics.',
-  support: 'Keep this project free — donate what you can.'
+  progress: 'Your saved progress, stats and weakest topics.'
 };
 
 /* ---------------- Bootstrap ---------------- */

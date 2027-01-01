@@ -93,8 +93,7 @@ body::before {
 .level-card,
 .stat,
 .study,
-.sci-card,
-.upi-card {
+.sci-card {
   position: relative;
   overflow: hidden;
   background: linear-gradient(
